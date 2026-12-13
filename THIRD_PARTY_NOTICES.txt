@@ -1,0 +1,31 @@
+第三方组件声明
+==============
+
+本软件包含以下第三方组件：
+
+1. wechatauto-replica
+   来源：https://github.com/fanyuantaier/wechatauto-replica
+   许可证：Apache License 2.0（见 wechatauto_LICENSE.txt）
+   使用范围：src/wechatauto/ 下的 db.py、media.py、logger.py、param.py、__init__.py
+   修改说明：
+     - 仅保留数据库读取与媒体下载所需的最小文件集，删除 GUI 自动化、演示与辅助模块
+     - 调整模块导入路径以适配本程序打包结构
+     - 其余逻辑未作功能性修改
+
+2. Pillow
+   来源：https://python-pillow.org/
+   许可证：HPND（Pillow 历史许可证，与 MIT 兼容）
+
+3. cryptography
+   来源：https://cryptography.io/
+   许可证：Apache-2.0 OR BSD-3-Clause
+
+4. colorama
+   来源：https://github.com/tartley/colorama
+   许可证：BSD-3-Clause
+
+5. imageio-ffmpeg（如随构建包含）
+   来源：https://github.com/imageio/imageio-ffmpeg
+   许可证：BSD-2-Clause
+
+本软件其余代码为独立编写，未使用上述组件的商标或名称做商业宣传。
