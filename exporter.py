@@ -10,6 +10,7 @@ import re
 import time
 import datetime
 import json
+import hashlib
 
 _PROJECT = os.path.dirname(os.path.abspath(__file__))
 if _PROJECT not in sys.path:
@@ -206,6 +207,23 @@ def fmt_content(m, own_wxid):
     return body[:600]
 
 
+def content_signature(msgs):
+    """对消息内容做稳定哈希，覆盖历史消息被编辑但条数/最新时间不变的情况。
+
+    只取影响导出结果的字段：local_id、create_time、sender_username、type、content。
+    用 JSON 编码避免字段值里的分隔符造成碰撞。
+    """
+    h = hashlib.blake2b(digest_size=16)
+    for m in msgs:
+        part = json.dumps([
+            m.get("local_id"), m.get("create_time"), m.get("sender_username"),
+            m.get("type"), m.get("content"),
+        ], ensure_ascii=False, separators=(",", ":"), default=str)
+        h.update(part.encode("utf-8"))
+        h.update(b"\n")
+    return h.hexdigest()
+
+
 def refresh_keys(db):
     """强制从 Weixin.exe 内存重读密钥并校验，失败则保留现有缓存。"""
     try:
@@ -270,8 +288,13 @@ def export_once(progress=None, download_media=True, full=False, key_scan=True):
         last = float(msgs[-1].get("create_time") or 0)
         latest = max(latest, last)
         total_msgs += len(msgs)
-        # 指纹：条数 + 最新时间 + 系统消息数（撤回会把原消息变成系统消息）
-        sig = [len(msgs), last, sum(m.get("type") == "系统消息" for m in msgs), DOWNLOAD_MEDIA]
+        # 指纹：条数 + 最新时间 + 内容哈希（覆盖历史消息编辑）+ 媒体开关
+        sig = {
+            "count": len(msgs),
+            "last": last,
+            "hash": content_signature(msgs),
+            "media": DOWNLOAD_MEDIA,
+        }
         old = state.get(username, {})
         if old.get("sig") == sig and os.path.isfile(os.path.join(OUT_DIR, old["file"])):
             skipped += 1

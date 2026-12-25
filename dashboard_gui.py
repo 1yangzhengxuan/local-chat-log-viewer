@@ -521,6 +521,7 @@ class App(tk.Tk):
         self.chat.set_empty("正在读取会话", "", loading=True)
         gen = self._gen = self._gen + 1
         t0 = time.monotonic()
+        mode = self.seg.get()  # 在主线程读取 Tk 控件，后台线程不得访问
 
         def later(fn):
             # 动画至少显示 350ms；执行前再查一次 gen，防止旧会话覆盖新会话
@@ -532,7 +533,7 @@ class App(tk.Tk):
                 items = core.parse_session(core.read_session(file))
                 rec = core.session_recalls(file)
                 self._cur_items, self._cur_rec = items, rec
-                rows, sub, empty = self._build_rows(items, rec)
+                rows, sub, empty = self._build_rows(items, rec, mode)
                 self.chat.prefetch(rows)
                 if not self._closed and gen == self._gen:
                     later(lambda: self._present(rows, sub, empty))
@@ -567,9 +568,11 @@ class App(tk.Tk):
         else:
             self.chat.set_items(rows)
 
-    def _build_rows(self, items, rec, mode=None):
-        """纯数据处理（可在线程中运行）：返回 (行列表, 副标题, 空状态或 None)。"""
-        mode = mode or self.seg.get()
+    def _build_rows(self, items, rec, mode="记录"):
+        """纯数据处理（可在线程中运行）：返回 (行列表, 副标题, 空状态或 None)。
+
+        注意：不得在此访问任何 Tk 控件，mode 由调用方在主线程取好传入。
+        """
         rows = []
         if mode == "复原":
             got = rec.get("items") or []

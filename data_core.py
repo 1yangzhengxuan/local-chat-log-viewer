@@ -54,11 +54,18 @@ def _data_signature():
         except OSError:
             continue
     media_root = os.path.join(EXPORT_ROOT, "_媒体文件")
-    try:
-        st = os.stat(media_root)
-        sig.append((media_root, st.st_mtime_ns, 0))
-    except OSError:
-        pass
+    if os.path.isdir(media_root):
+        # 递归记录每个媒体文件与子目录的 mtime/size：
+        # 只记根目录 mtime 会漏掉子目录内新增/修改的文件（根 mtime 不变）
+        for root, dirs, files in os.walk(media_root):
+            dirs.sort()
+            for name in sorted(files):
+                p = os.path.join(root, name)
+                try:
+                    st = os.stat(p)
+                    sig.append((p, st.st_mtime_ns, st.st_size))
+                except OSError:
+                    continue
     return tuple(sig)
 
 
@@ -130,20 +137,17 @@ def build_data(force=False):
 
 
 _cache_chat_names = {}
-_sender_names = {}
-_wechat_db = None
 
 
 def sender_name(wxid):
-    """把成员 wxid 映射为联系人昵称，优先走本地缓存，不扫描密钥。"""
+    """返回成员显示名：先查本地昵称索引，查不到原样返回 ID。
+
+    发行版是纯查看器，不做数据库解密/密钥扫描，也不生成昵称——
+    本函数只查 build_data 已建立的本地索引，功能边界到此为止。
+    """
     if not wxid:
         return ""
-    if wxid in _sender_names:
-        return _sender_names[wxid]
-    name = ""
-    name = ""
-    _sender_names[wxid] = name or wxid
-    return _sender_names[wxid]
+    return _chat_name_index.get(wxid) or wxid
 
 
 def chat_name(chat):
