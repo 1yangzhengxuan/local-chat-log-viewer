@@ -8,14 +8,15 @@ import time
 import tkinter as tk
 
 import theme  
-from theme import P, font, mix
+from theme import P, font
 
 _PROJECT = os.path.dirname(os.path.abspath(__file__))
 if _PROJECT not in sys.path:
     sys.path.insert(0, _PROJECT)
 
-import config  
 import data_core as core
+import app_log
+from row_model import MessageRow
 import plain_export
 import animations as anim
 import aa
@@ -232,7 +233,7 @@ class App(tk.Tk):
         rb.grid_columnconfigure(0, weight=1)
         rh = tk.Frame(rb, bg=theme.SURFACE)
         rh.grid(row=0, column=0, sticky="ew", padx=P(14), pady=(P(14), P(8)))
-        lbl(rh, "防撤回监控", 16, True, theme.TXT).pack(side="left")
+        lbl(rh, "撤回复原（只读）", 16, True, theme.TXT).pack(side="left")
         self.rec_status = lbl(rh, "检测中", 12, False, theme.MUTED)
         self.rec_status.pack(side="right")
         self._dot_photos = {}
@@ -298,7 +299,7 @@ class App(tk.Tk):
                 try:
                     fn()
                 except Exception:
-                    pass
+                    app_log.log.exception("UI 回调异常")
             else:
                 pending.append((deadline, fn))
         for item in pending:
@@ -478,7 +479,7 @@ class App(tk.Tk):
                 try:
                     plain_export.ensure_all()
                 except Exception:
-                    pass
+                    app_log.log.exception("生成明文目录失败")
                 if not self._closed:
                     self._ui(0, lambda: self._apply_data(d))
             except Exception as e:
@@ -486,13 +487,13 @@ class App(tk.Tk):
                 if not self._closed:
                     self._ui(0, lambda: self._set_status(f"读取失败：{msg}", "err"))
             finally:
-                self._busy = False
                 if not self._closed:
                     self._ui(500, self._refresh_done)
 
         threading.Thread(target=work, daemon=True).start()
 
     def _refresh_done(self):
+        self._busy = False
         self.progress.stop()
         self.btn_refresh.set_disabled(False)
         self.btn_refresh.set_text("重新载入")
@@ -610,9 +611,10 @@ class App(tk.Tk):
                     sender = core.chat_name(raw_sender)
                 else:
                     sender = "未知"
-                rows.append((t[:10], f"{sender} {t[11:16]}", sender,
-                             core.brief(x.get("text"), 200), False, "", True,
-                             "recall", "", "", t))
+                rows.append(MessageRow(
+                    show_day=t[:10], show_time=f"{sender} {t[11:16]}", sender=sender,
+                    text=core.brief(x.get("text"), 200), mine=False, media="",
+                    is_recall=True, kind="recall", qwho="", qorig="", ts=t))
             return rows, sub, None
 
         if not items:
@@ -648,8 +650,11 @@ class App(tk.Tk):
                     "[图片]", "[视频]", "[语音]", "[动画表情]",
                     "图片", "视频", "语音", "动画表情")):
                 text = ""
-            rows.append((show_day, show_time, "" if (mine or is_system) else snd,
-                         text, mine, media, False, kind, qwho, qorig, ts))
+            rows.append(MessageRow(
+                show_day=show_day, show_time=show_time,
+                sender="" if (mine or is_system) else snd,
+                text=text, mine=mine, media=media, is_recall=False,
+                kind=kind, qwho=qwho, qorig=qorig, ts=ts))
         return rows, sub, None
 
     def ensure_recall(self):
@@ -677,7 +682,6 @@ class App(tk.Tk):
                 self._ui(0, lambda: self._apply_recall(None, s))
 
         threading.Thread(target=work, daemon=True).start()
-        self.after(5000, self.refresh_recall)
 
     def _stop_pulse(self):
         if self._pulse is not None:
@@ -706,11 +710,9 @@ class App(tk.Tk):
                 self.rec_status.configure(text="离线 · 镜像库未创建", fg=theme.ERR)
                 self._set_dot(theme.ERR)
             return
-        self.rec_status.configure(text="实时运行中", fg=theme.OK)
-        if self._pulse is None:
-            def apply(f):
-                self._set_dot(mix(theme.OK, theme.SURFACE, round(f * 6) / 10.0))
-            self._pulse = anim.Pulse(self.rec_dot, apply, 2200)
+        self._stop_pulse()
+        self.rec_status.configure(text="只读查看历史镜像", fg=theme.MUTED)
+        self._set_dot(theme.MUTED)
         for v, val in zip(self.rec_vars, (r["mirror"], r["sessions"], r["revoked"])):
             self._set_num(v, val)
         parts = []

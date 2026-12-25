@@ -46,12 +46,20 @@ class ChatViewMeasureTests(unittest.TestCase):
         for line in lines:
             self.assertLessEqual(self.view._tw(line, self.view.f_body), width + 4)
 
+    def test_segments_fallback_without_sprite(self):
+        import emoji_sprite
+        if not emoji_sprite.has("微笑"):
+            segs = self.view._segments("你好[微笑]呀")
+            self.assertIn(("text", "[微笑]"), segs)
+
+    @unittest.skipUnless(__import__("emoji_sprite").has("微笑"), "无贴图时表情降级为文字")
     def test_segments_split_emoji_codes(self):
         segs = self.view._segments("你好[微笑]呀[不存在的表情]")
         self.assertEqual(segs[0], ("text", "你好"))
         self.assertEqual(segs[1], ("emoji", "微笑"))
         self.assertEqual(segs[-1], ("text", "[不存在的表情]"))
 
+    @unittest.skipUnless(__import__("emoji_sprite").has("微笑"), "无贴图时表情降级为文字")
     def test_wrap_rich_counts_emoji_width(self):
         lines = self.view._wrap_rich("你好[微笑][旺柴]结束", 80, self.view.f_body, 24)
         joined = [item for line in lines for item in line]

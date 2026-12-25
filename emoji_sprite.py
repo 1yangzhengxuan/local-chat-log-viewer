@@ -67,12 +67,12 @@ def index(name):
 
 
 def has(name):
-    return bool(index(name))
+    return bool(index(name)) and os.path.isfile(SPRITE)
 
 
 def image(name, size):
     idx = index(name)
-    if not idx:
+    if not idx or not os.path.isfile(SPRITE):
         return None
     size = max(1, int(size))
     key = (idx, size)
@@ -81,7 +81,10 @@ def image(name, size):
         return hit
     global _sprite
     if _sprite is None:
-        _sprite = Image.open(SPRITE).convert("RGBA")
+        try:
+            _sprite = Image.open(SPRITE).convert("RGBA")
+        except (OSError, ValueError):
+            return None
     frame = _sprite.crop((0, (idx - 1) * CELL, CELL, idx * CELL))
     if size != CELL:
         frame = frame.resize((size, size), Image.LANCZOS)

@@ -1,14 +1,16 @@
 import tkinter as tk
 
+from theme import P
+
 
 class SoftScrollbar(tk.Canvas):
     def __init__(self, master, command=None, width=10, bg="#FFFFFF",
-                 thumb="#CBD5E6", thumb_hover="#AEBBD3", min_len=32, **kw):
+                 thumb="#CBD5E6", thumb_hover="#AEBBD3", min_len=None, **kw):
         super().__init__(master, width=width, bg=bg, highlightthickness=0, bd=0, **kw)
         self.command = command
         self.thumb = thumb
         self.thumb_hover = thumb_hover
-        self.min_len = min_len
+        self.min_len = P(32) if min_len is None else min_len
         self.lo, self.hi = 0.0, 1.0
         self._hover = False
         self._drag = None

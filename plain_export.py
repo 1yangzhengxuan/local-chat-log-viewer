@@ -15,8 +15,13 @@ def safe_name(name):
     return name[:80] or "未命名会话"
 
 
-def session_dir(name):
-    path = os.path.join(ROOT, safe_name(name))
+def session_dir(name, file=None):
+    base = safe_name(name)
+    if file:
+        stem = safe_name(os.path.splitext(os.path.basename(file))[0])
+        if stem != base:
+            base = "%s__%s" % (base, stem[:40])
+    path = os.path.join(ROOT, base)
     os.makedirs(path, exist_ok=True)
     return path
 
@@ -48,7 +53,7 @@ def _lines_from_md(src):
 
 
 def ensure_session(name, file=None):
-    folder = session_dir(name)
+    folder = session_dir(name, file)
     txt = os.path.join(folder, "聊天记录.txt")
     src = _source_path(file)
     need = not os.path.isfile(txt)

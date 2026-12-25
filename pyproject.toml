@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-chat-log-viewer"
+version = "1.0.0"
+description = "离线本地聊天记录查看与导出工具"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "Pillow>=10.0.0",
+    "cryptography>=42.0.0",
+    "colorama>=0.4.6",
+    "imageio-ffmpeg>=0.5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pyinstaller>=6.0"]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = [
+    "aa", "animations", "app_log", "chat_view", "config", "contact_list",
+    "dashboard_gui", "data_core", "emoji_sprite", "exporter",
+    "image_viewer", "importers", "plain_export", "row_model",
+    "soft_scrollbar", "theme", "widgets", "wxgf",
+]
+
+[tool.unittest]
+start-dir = "src/tests"

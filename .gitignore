@@ -1,0 +1,33 @@
+# 运行时数据（含真实聊天记录、媒体、明文、镜像库，绝不入库）
+data/
+src/data/
+
+# 密钥缓存（任何位置）
+*keys.json
+*.bak
+wechatauto_keys/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 打包产物与构建缓存
+build/
+build_tmp/
+dist/
+*.spec
+*.exe
+
+# 日志与临时
+*.log
+*.log.err
+app.log
+.DS_Store
+*.swp
+cred.txt
+
+# 第三方素材（用户可自行放入的表情贴图）
+assets/

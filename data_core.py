@@ -1,6 +1,5 @@
 import os
 import re
-import sys
 import glob
 import time
 import sqlite3
@@ -128,6 +127,9 @@ def build_data(force=False):
     }
     _BUILD_CACHE["sig"] = sig
     _BUILD_CACHE["data"] = data
+    _cache_chat_names.clear()
+    global _cache_avatars
+    _cache_avatars = None
     return data
 
 
@@ -288,16 +290,15 @@ def parse_session(text):
     out = []
     for ln in text.splitlines():
         m = msg_pat.match(ln)
-        if m:
-            body = m.group(3)
-            media = ""
-            mm = media_pat.search(body)
-            if mm:
-                media = mm.group(0)[1:-1].replace("\\", "/")
-                body = media_pat.sub("", body).strip()
-            out.append((m.group(1), m.group(2), body, media))
-        elif ln.strip():
-            out.append(("", "", ln.strip(), ""))
+        if not m:
+            continue
+        body = m.group(3)
+        media = ""
+        mm = media_pat.search(body)
+        if mm:
+            media = mm.group(0)[1:-1].replace("\\", "/")
+            body = media_pat.sub("", body).strip()
+        out.append((m.group(1), m.group(2), body, media))
     return out
 
 
@@ -406,7 +407,7 @@ _RUNTIME = {}
 
 
 def start_recall():
-    return {"ok": False, "error": "发行版仅提供本地记录查看，不含数据库解密与监听功能"}
+    return {"ok": False, "error": "本程序不提供后台防撤回监听；仅可只读查看已有镜像库"}
 
 
 def stop_recall():

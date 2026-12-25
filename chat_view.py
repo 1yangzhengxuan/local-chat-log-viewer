@@ -1,7 +1,6 @@
 import math
 import os
 import re
-import threading
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +10,7 @@ import tkinter.font as tkfont
 from PIL import Image, ImageTk
 
 import aa
+import app_log
 import animations as anim
 import emoji_sprite
 import theme
@@ -48,7 +48,8 @@ class ChatView(tk.Frame):
         self.items = []
         self.layout = []
         self.total = 0
-        self._photos = {}      
+        self._photos = OrderedDict()
+        self._photo_limit = 400
         self._keep = {}        
         self._size_cache = {}
         self._converted = {}   
@@ -60,7 +61,7 @@ class ChatView(tk.Frame):
         self._shape_cache = OrderedDict()
         self._cw = {}          
         self._wrap_cache = {}
-        self._emoji_photos = {}
+        self._emoji_photos = OrderedDict()
         self._loading = set()
         self._pool = ThreadPoolExecutor(max_workers=2)
         self._cfg_job = None
@@ -199,6 +200,7 @@ class ChatView(tk.Frame):
         key = (name, size)
         hit = self._emoji_photos.get(key)
         if hit is not None:
+            self._emoji_photos.move_to_end(key)
             return hit
         im = emoji_sprite.image(name, size)
         if im is None:
@@ -208,6 +210,9 @@ class ChatView(tk.Frame):
         except Exception:
             return None
         self._emoji_photos[key] = ph
+        self._emoji_photos.move_to_end(key)
+        while len(self._emoji_photos) > 200:
+            self._emoji_photos.popitem(last=False)
         return ph
 
     def _draw_segments(self, cv, keep, tag, segs, x, y, fnt, fill, emoji_px):
@@ -290,7 +295,7 @@ class ChatView(tk.Frame):
 
     def prefetch(self, items):
         for it in items:
-            media = it[5] if len(it) > 5 else ""
+            media = it.media if hasattr(it, "media") else (it[5] if len(it) > 5 else "")
             if not media:
                 continue
             real = media
@@ -300,8 +305,15 @@ class ChatView(tk.Frame):
             if real and real not in self._size_cache:
                 self._size_cache[real] = self._probe_size(real)
 
+    def _put_photo(self, key, photo):
+        self._photos[key] = photo
+        self._photos.move_to_end(key)
+        while len(self._photos) > self._photo_limit:
+            self._photos.popitem(last=False)
+
     def _get_photo(self, path):
         if path in self._photos:
+            self._photos.move_to_end(path)
             return self._photos[path]
         real = self._resolve_media(path)
         if not real:
@@ -314,11 +326,12 @@ class ChatView(tk.Frame):
                 try:
                     img = aa.load_rounded(real, iw, ih, P(14))
                 except Exception:
+                    app_log.log.exception("加载图片失败: %s", path)
                     img = None
                 try:
                     self.after(0, lambda: self._photo_ready(path, img))
                 except Exception:
-                    pass
+                    app_log.log.exception("提交图片回调失败")
 
             self._pool.submit(work)
         return None
@@ -326,9 +339,10 @@ class ChatView(tk.Frame):
     def _photo_ready(self, path, img):
         self._loading.discard(path)
         try:
-            self._photos[path] = ImageTk.PhotoImage(img) if img is not None else None
+            self._put_photo(path, ImageTk.PhotoImage(img) if img is not None else None)
         except Exception:
-            self._photos[path] = None
+            app_log.log.exception("PhotoImage 转换失败: %s", path)
+            self._put_photo(path, None)
         for i in [i for i in list(self._drawn) if i < len(self.layout)
                   and self.layout[i].get("media") == path]:
             self.canvas.delete("m%d" % i)
@@ -344,7 +358,7 @@ class ChatView(tk.Frame):
             return self._photos[key]
         img = aa.avatar_img(path, P(AVATAR))
         photo = ImageTk.PhotoImage(img) if img else None
-        self._photos[key] = photo
+        self._put_photo(key, photo)
         return photo
 
     def _hit_image(self, event):
@@ -565,10 +579,16 @@ class ChatView(tk.Frame):
         left_limit, right_limit = P(64), cw - P(64)
 
         for it in self.items:
-            day, tm, sender, body, mine, media, is_recall = it[:7]
-            kind = it[7] if len(it) > 7 else "normal"
-            qwho = it[8] if len(it) > 8 else ""
-            qorig = it[9] if len(it) > 9 else ""
+            if hasattr(it, "show_day"):
+                day, tm, sender, body, mine, media, is_recall = (
+                    it.show_day, it.show_time, it.sender, it.text,
+                    it.mine, it.media, it.is_recall)
+                kind, qwho, qorig = it.kind, it.qwho, it.qorig
+            else:
+                day, tm, sender, body, mine, media, is_recall = it[:7]
+                kind = it[7] if len(it) > 7 else "normal"
+                qwho = it[8] if len(it) > 8 else ""
+                qorig = it[9] if len(it) > 9 else ""
             if kind == "emoji":
                 body = ""
             day_h = P(34) if day else 0
@@ -931,3 +951,8 @@ class ChatView(tk.Frame):
             self._spin = anim.animate(cv, 100000, step, anim.LINEAR)
 
         self._spin = anim.animate(cv, 100000, step, anim.LINEAR)
+
+    def destroy(self):
+        self._loading.clear()
+        self._pool.shutdown(wait=False, cancel_futures=True)
+        super().destroy()
