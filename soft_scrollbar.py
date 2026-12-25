@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-"""细圆角滚动条：Canvas 自绘，可直接替代 tk.Scrollbar（set / command 接口一致）。"""
 import tkinter as tk
 
 

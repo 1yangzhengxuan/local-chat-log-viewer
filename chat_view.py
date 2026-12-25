@@ -1,10 +1,3 @@
-# -*- coding: utf-8 -*-
-"""虚拟化聊天视图：单个 Canvas 绘制，气泡/头像/图片全部用抗锯齿圆角图形。
-
-- 布局与绘制共用同一套几何数据（_layout 计算，_draw 绘制）
-- 惯性平滑滚动；切换会话时气泡逐条上浮；加载中显示 Material 圆形进度
-- 字号统一使用像素（theme.font），与其它面板一致
-"""
 import math
 import os
 import re
@@ -55,17 +48,17 @@ class ChatView(tk.Frame):
         self.items = []
         self.layout = []
         self.total = 0
-        self._photos = {}      # 图片 / 头像缓存
-        self._keep = {}        # 每行的形状图片引用
+        self._photos = {}      
+        self._keep = {}        
         self._size_cache = {}
-        self._converted = {}   # wxgf -> jpg 路径（空串表示失败）
+        self._converted = {}   
         self._converting = set()
         self._drawn = {}
         self._hover_image = None
-        self._empty = None     # (title, sub, loading)
+        self._empty = None     
         self._spin = None
         self._shape_cache = OrderedDict()
-        self._cw = {}          # 字体 -> {字符: 宽度}；避免对每个字符调用 Tk measure
+        self._cw = {}          
         self._wrap_cache = {}
         self._emoji_photos = {}
         self._loading = set()
@@ -94,7 +87,6 @@ class ChatView(tk.Frame):
         self.canvas.bind("<Motion>", self._on_motion)
         self.canvas.bind("<Leave>", lambda e: self.canvas.configure(cursor=""))
 
-    # ---------- 基础工具 ----------
     def _widths(self, fnt):
         d = self._cw.get(id(fnt))
         if d is None:
@@ -102,7 +94,6 @@ class ChatView(tk.Frame):
         return d
 
     def _tw(self, text, fnt):
-        """文本宽度：逐字符查缓存累加（每个不同字符只测一次）。"""
         d = self._widths(fnt)
         total = 0
         for ch in text:
@@ -142,7 +133,6 @@ class ChatView(tk.Frame):
         return out
 
     def _segments(self, text):
-        """把文本拆成普通文本与内置表情段。"""
         out, pos = [], 0
         for m in EMOJI_RE.finditer(text or ""):
             if m.start() > pos:
@@ -172,7 +162,6 @@ class ChatView(tk.Frame):
                    for kind, value in segs)
 
     def _wrap_rich(self, text, width, fnt, emoji_px):
-        """按可用宽度折行，表情按 emoji_px 占位。"""
         key = ("rich", text, width, id(fnt), emoji_px)
         hit = self._wrap_cache.get(key)
         if hit is not None:
@@ -241,7 +230,6 @@ class ChatView(tk.Frame):
                 x += self._tw(value, fnt)
 
     def _resolve_media(self, path):
-        """返回可直接显示的图片路径；wxgf 首次使用时后台转换。"""
         if not path:
             return ""
         if os.path.splitext(path)[1].lower() != ".wxgf":
@@ -301,7 +289,6 @@ class ChatView(tk.Frame):
             return 0, 0
 
     def prefetch(self, items):
-        """可在后台线程调用：提前转换 wxgf 并读取图片尺寸。"""
         for it in items:
             media = it[5] if len(it) > 5 else ""
             if not media:
@@ -314,7 +301,6 @@ class ChatView(tk.Frame):
                 self._size_cache[real] = self._probe_size(real)
 
     def _get_photo(self, path):
-        """已解码则返回；否则放到后台线程解码，完成后只重画受影响的行。"""
         if path in self._photos:
             return self._photos[path]
         real = self._resolve_media(path)
@@ -361,7 +347,6 @@ class ChatView(tk.Frame):
         self._photos[key] = photo
         return photo
 
-    # ---------- 命中检测 ----------
     def _hit_image(self, event):
         if self._empty:
             return None
@@ -489,7 +474,6 @@ class ChatView(tk.Frame):
             self._hover_image = i
             self.canvas.configure(cursor="hand2" if i is not None else "")
 
-    # ---------- 滚动 ----------
     def _on_wheel(self, event):
         if self._empty:
             return "break"
@@ -536,7 +520,6 @@ class ChatView(tk.Frame):
         self._drawn.clear()
         self._keep.clear()
 
-    # ---------- 数据入口 ----------
     def set_items(self, items, animate=True):
         self._stop_spin()
         self._empty = None
@@ -565,12 +548,10 @@ class ChatView(tk.Frame):
         self.items, self.layout, self.total = [], [], 0
         self._drawn.clear()
         self._empty = (title, sub, loading)
-        # 复位滚动区域，否则空状态/加载动画会画在可视区之外
         self.canvas.configure(scrollregion=(0, 0, self.canvas.winfo_width(), self.canvas.winfo_height()))
         self.canvas.yview_moveto(0)
         self._draw_empty(animate=True)
 
-    # ---------- 布局 ----------
     def _layout(self):
         self.layout = []
         cw = self.canvas.winfo_width() or P(800)
@@ -682,7 +663,6 @@ class ChatView(tk.Frame):
         self.total = y + P(8)
         self.canvas.configure(scrollregion=(0, 0, cw, self.total))
 
-    # ---------- 绘制 ----------
     def _render(self):
         if self._empty:
             return
@@ -841,7 +821,6 @@ class ChatView(tk.Frame):
                            font=self.f_meta, fill=theme.ERR,
                            anchor="ne" if mine else "nw", tags=tag)
 
-    # ---------- 入场动画 ----------
     def _entrance(self):
         cv = self.canvas
         idxs = sorted(self._drawn, key=lambda i: -self.layout[i]["y0"])
@@ -871,7 +850,6 @@ class ChatView(tk.Frame):
 
             cv.after(delay, go)
 
-    # ---------- 空状态 / 加载中 ----------
     def _stop_spin(self):
         if self._spin is not None:
             self._spin.cancel()

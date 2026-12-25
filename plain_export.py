@@ -1,13 +1,3 @@
-# -*- coding: utf-8 -*-
-"""明文聊天记录目录：把 Markdown 导出整理成 Notepad 可直接打开的 TXT。
-
-目录结构：
-    data/明文聊天记录/
-        会话名/
-            聊天记录.txt
-            选中消息/
-                20261206_143012_选中3条.txt
-"""
 import ctypes
 import os
 import re
@@ -58,7 +48,6 @@ def _lines_from_md(src):
 
 
 def ensure_session(name, file=None):
-    """确保会话目录存在，并在源文件更新时重建 TXT。"""
     folder = session_dir(name)
     txt = os.path.join(folder, "聊天记录.txt")
     src = _source_path(file)
@@ -73,7 +62,6 @@ def ensure_session(name, file=None):
 
 
 def ensure_all():
-    """为每个导出的会话生成 TXT 明文副本。"""
     os.makedirs(ROOT, exist_ok=True)
     for name in sorted(os.listdir(config.EXPORT_ROOT)):
         if not name.endswith(".md") or name.startswith("_"):
@@ -88,7 +76,6 @@ def open_root():
 
 
 def session_file(name, file=None):
-    """返回会话 TXT 路径。"""
     folder = ensure_session(name, file)
     return os.path.join(folder, "聊天记录.txt")
 
@@ -100,14 +87,12 @@ def open_session(name, file=None):
 
 
 def open_session_file(name, file=None):
-    """直接打开当前会话的明文 TXT。"""
     path = session_file(name, file)
     os.startfile(path)
     return path
 
 
 def locate_message_line(lines, item):
-    """在已有 TXT 行里定位消息，返回 1-based 行号。"""
     day, tm, sender, body = (list(item) + [""] * 4)[:4]
     raw_ts = item[10] if len(item) > 10 else ""
     needle = f"[{raw_ts}" if raw_ts else f"[{day} {tm}"
@@ -120,6 +105,19 @@ def locate_message_line(lines, item):
             if needle in line and probe in line:
                 return i
     return 1
+
+
+def _process_name(pid):
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x1000, False, pid)
+    if not h:
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(260)
+        k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(ctypes.c_ulong(260)))
+        return os.path.basename(buf.value).lower()
+    finally:
+        k.CloseHandle(h)
 
 
 def _find_notepad_window(path):
@@ -135,8 +133,11 @@ def _find_notepad_window(path):
             u.GetWindowTextW(hwnd, buf, n + 1)
             title = buf.value
             if base in title or "记事本" in title or "Notepad" in title:
-                found.append(hwnd)
-                return False
+                pid = ctypes.c_ulong()
+                u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if _process_name(pid.value) == "notepad.exe":
+                    found.append(hwnd)
+                    return False
         return True
 
     u.EnumWindows(proto(cb), 0)
@@ -144,37 +145,40 @@ def _find_notepad_window(path):
 
 
 def _send_notepad_goto(line, path=""):
-    """在已打开的记事本里发送 Ctrl+G + 行号 + Enter。"""
-    try:
-        u = ctypes.windll.user32
-        hwnd = _find_notepad_window(path) or u.GetForegroundWindow()
-        if not hwnd:
-            return
-        u.ShowWindow(hwnd, 9)
-        u.SetForegroundWindow(hwnd)
-        time.sleep(0.12)
-        VK_CONTROL, KEY_G, VK_RETURN = 0x11, 0x47, 0x0D
-        u.keybd_event(VK_CONTROL, 0, 0, 0)
-        u.keybd_event(KEY_G, 0, 0, 0)
-        u.keybd_event(KEY_G, 0, 2, 0)
-        u.keybd_event(VK_CONTROL, 0, 2, 0)
-        time.sleep(0.15)
-        for ch in str(line):
-            u.keybd_event(0x30 + int(ch), 0, 0, 0)
-            u.keybd_event(0x30 + int(ch), 0, 2, 0)
-        u.keybd_event(VK_RETURN, 0, 0, 0)
-        u.keybd_event(VK_RETURN, 0, 2, 0)
-    except Exception:
-        pass
+    u = ctypes.windll.user32
+    hwnd = _find_notepad_window(path)
+    if not hwnd:
+        return False
+    u.ShowWindow(hwnd, 9)
+    u.SetForegroundWindow(hwnd)
+    time.sleep(0.12)
+    if u.GetForegroundWindow() != hwnd:
+        return False
+    VK_CONTROL, KEY_G, VK_RETURN = 0x11, 0x47, 0x0D
+    u.keybd_event(VK_CONTROL, 0, 0, 0)
+    u.keybd_event(KEY_G, 0, 0, 0)
+    u.keybd_event(KEY_G, 0, 2, 0)
+    u.keybd_event(VK_CONTROL, 0, 2, 0)
+    time.sleep(0.15)
+    for ch in str(line):
+        vk = 0x30 + int(ch)
+        u.keybd_event(vk, 0, 0, 0)
+        u.keybd_event(vk, 0, 2, 0)
+    u.keybd_event(VK_RETURN, 0, 0, 0)
+    u.keybd_event(VK_RETURN, 0, 2, 0)
+    return True
 
 
 def open_messages(name, file, items):
-    """打开已有会话 TXT，并定位到第一条选中消息；不新建任何文件。"""
     path = session_file(name, file)
     with open(path, encoding="utf-8-sig") as f:
         lines = f.read().splitlines()
     line = locate_message_line(lines, items[0] if items else None) if items else 1
     subprocess.Popen(["notepad.exe", path])
     time.sleep(0.8)
-    _send_notepad_goto(line, path)
-    return path, line
+    located = False
+    try:
+        located = _send_notepad_goto(line, path)
+    except Exception:
+        located = False
+    return path, line, located

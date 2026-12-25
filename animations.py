@@ -1,8 +1,3 @@
-# -*- coding: utf-8 -*-
-"""Material 风格动效引擎：标准缓动曲线、基于真实时间的补间、平滑滚动、脉冲。
-
-所有补间都按 perf_counter 的真实经过时间计算进度，掉帧时不会"变慢"，只会少画几帧。
-"""
 import math
 import time
 
@@ -29,8 +24,8 @@ def _bezier(x1, y1, x2, y2):
     return f
 
 
-STANDARD = _bezier(0.2, 0.0, 0.0, 1.0)        # M3 standard
-EMPHASIZED = _bezier(0.05, 0.7, 0.1, 1.0)     # M3 emphasized decelerate
+STANDARD = _bezier(0.2, 0.0, 0.0, 1.0)        
+EMPHASIZED = _bezier(0.05, 0.7, 0.1, 1.0)     
 ACCEL = _bezier(0.3, 0.0, 0.8, 0.15)
 LINEAR = lambda t: t
 
@@ -88,7 +83,6 @@ class _Anim:
 
 
 def animate(widget, duration, step, easing=STANDARD, done=None, key=None):
-    """step(e) 的 e 为缓动后的进度 0→1。key 相同的动画会互相取代。"""
     store = widget.__dict__.setdefault("_anim_keys", {})
     if key:
         old = store.get(key)
@@ -119,7 +113,6 @@ def count_up(widget, setter, to, start=0, duration=620):
 
 
 class Pulse:
-    """低频呼吸：apply(f) 的 f 在 0..1 间平滑往复。"""
 
     def __init__(self, widget, apply, period=2200):
         self.w, self.apply, self.period = widget, apply, period / 1000.0
@@ -150,7 +143,6 @@ class Pulse:
 
 
 class SmoothScroll:
-    """滚轮平滑滚动：目标位置累加，每帧指数逼近。"""
 
     def __init__(self, canvas, get_total, on_change):
         self.canvas = canvas

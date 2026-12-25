@@ -1,10 +1,3 @@
-# -*- coding: utf-8 -*-
-"""WXGF / WXAM 图片解码：从 VPS 起始码提取 HEVC，用 ffmpeg 转首帧 JPG。
-
-参考资料：GitHub 上 chatlog / Wechat-Emoticon-Parser 对 WXAM 容器的解析结论：
-wxgf 容器头部之后是 HEVC 裸流，真正可被 ffmpeg 识别的起点是 VPS NALU
-`00 00 00 01 40 01`，而不是文件中第一个起始码。
-"""
 import os
 import shutil
 import subprocess
@@ -17,7 +10,6 @@ _CACHE = {}
 
 
 def hevc_offset(data):
-    """返回 HEVC VPS 起始码位置；找不到时退回首个 NALU 起始码。"""
     idx = data.find(b"\x00\x00\x00\x01\x40\x01")
     if idx >= 0:
         return idx
@@ -36,7 +28,6 @@ def _ffmpeg_exe():
 
 
 def resolved(path):
-    """若已有转换结果则返回 jpg 路径，否则返回空串；不会触发转换。"""
     if not path:
         return ""
     if os.path.splitext(path)[1].lower() != ".wxgf":
@@ -46,7 +37,6 @@ def resolved(path):
 
 
 def to_jpeg(path):
-    """把 .wxgf 转为同目录 .jpg；已存在则直接返回。失败返回空串。"""
     if not path:
         return ""
     if os.path.splitext(path)[1].lower() != ".wxgf":

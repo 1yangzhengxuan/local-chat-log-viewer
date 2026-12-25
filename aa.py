@@ -1,9 +1,3 @@
-# -*- coding: utf-8 -*-
-"""抗锯齿形状工厂：用 PIL 超采样绘制圆角矩形 / 圆 / 圆环，缓存后交给 Tk 显示。
-
-Tk Canvas 自带的 oval / polygon 没有抗锯齿，边缘会有明显颗粒感。
-这里所有圆角边缘都由 4x 超采样 + 面积平均得到平滑的 alpha 通道。
-"""
 from collections import OrderedDict
 
 from PIL import Image, ImageChops, ImageDraw
@@ -34,7 +28,6 @@ def rgb(c):
 
 
 def _quarter(r):
-    """左上 1/4 圆（圆心在 (r, r)，半径 r）的 L 蒙版。"""
     key = ("q", r)
     v = _get(key)
     if v is not None:
@@ -53,7 +46,6 @@ def _radii(radii):
 
 
 def rr_mask(w, h, radii):
-    """圆角矩形蒙版；radii 可为单个数或 (左上, 右上, 右下, 左下)。"""
     w, h = max(1, int(w)), max(1, int(h))
     tl, tr, br, bl = [max(0, min(int(r), w // 2, h // 2)) for r in _radii(radii)]
     key = ("m", w, h, tl, tr, br, bl)
@@ -73,7 +65,6 @@ def rr_mask(w, h, radii):
 
 
 def rrect(w, h, radii, fill):
-    """抗锯齿圆角矩形（RGBA，边缘透明渐变）。"""
     w, h = max(1, int(w)), max(1, int(h))
     key = ("r", w, h, _radii(radii), fill)
     v = _get(key)
@@ -85,8 +76,6 @@ def rrect(w, h, radii, fill):
 
 
 def rrect_on(w, h, radii, fill, bg):
-    """直接合成到已知背景色上的不透明圆角矩形（RGB，无 alpha）。
-    Tk 显示带 alpha 的大图要逐像素混合，很慢；不透明图走快速通道，滚动明显更跟手。"""
     w, h = max(1, int(w)), max(1, int(h))
     key = ("ro", w, h, _radii(radii), fill, bg)
     v = _get(key)
@@ -98,7 +87,6 @@ def rrect_on(w, h, radii, fill, bg):
 
 
 def ring(w, h, radii, color, ow):
-    """抗锯齿圆角描边（中间透明）。"""
     w, h = max(1, int(w)), max(1, int(h))
     key = ("ring", w, h, _radii(radii), color, ow)
     v = _get(key)
@@ -114,8 +102,6 @@ def ring(w, h, radii, color, ow):
 
 
 def corner_tiles(r, outer):
-    """四个角的「反向圆角」贴片：颜色为外部背景色，圆弧以内透明。
-    把它们盖在纯色画布的四角，就得到抗锯齿的圆角容器。顺序：左上、右上、右下、左下。"""
     key = ("ct", r, outer)
     v = _get(key)
     if v is not None:
@@ -135,7 +121,6 @@ def circle(size, fill):
 
 
 def rounded_photo(im, w, h, radii):
-    """把任意 PIL 图缩放到 (w,h) 并裁成抗锯齿圆角。"""
     im = im.convert("RGBA").resize((max(1, int(w)), max(1, int(h))), Image.LANCZOS)
     a = ImageChops.multiply(im.getchannel("A"), rr_mask(w, h, radii))
     im.putalpha(a)
@@ -143,7 +128,6 @@ def rounded_photo(im, w, h, radii):
 
 
 def load_rounded(path, w, h, radii):
-    """缩略图加载：JPEG 先用 draft 在解码阶段降采样，大图也只需几毫秒。"""
     with Image.open(path) as im:
         try:
             im.draft("RGB", (w * 2, h * 2))
@@ -170,7 +154,6 @@ def avatar_img(path, size):
 
 
 def ripple(w, h, radii, cx, cy, rad, color, alpha):
-    """水波纹：圆形扩散，并被按钮形状裁剪。"""
     w, h = max(1, int(w)), max(1, int(h))
     s = 2
     m = Image.new("L", (w * s, h * s), 0)
@@ -184,14 +167,12 @@ def ripple(w, h, radii, cx, cy, rad, color, alpha):
 
 
 def arc(size, start, extent, color, width):
-    """抗锯齿圆弧（Material 圆形进度条用）。"""
     s = 4
     n = size * s
     big = Image.new("L", (n, n), 0)
     d = ImageDraw.Draw(big)
     w = width * s
     d.arc((w // 2, w // 2, n - 1 - w // 2, n - 1 - w // 2), start, start + extent, fill=255, width=w)
-    # 圆头
     import math
     rad = (n - w) / 2.0
     for ang in (start, start + extent):

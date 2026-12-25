@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-"""图片查看窗口：淡入、滚轮以光标为中心平滑缩放、拖动平移、适应窗口、ESC 关闭。"""
 import os
 import tkinter as tk
 from tkinter import messagebox
@@ -88,7 +86,6 @@ class ImageViewer(tk.Toplevel):
         self.canvas.bind("<ButtonRelease-1>", lambda e: self._render(True))
         self.canvas.bind("<Configure>", lambda e: self._render())
 
-    # ---------- 渲染 ----------
     def _render(self, quality=True):
         cv = self.canvas
         w, h = cv.winfo_width(), cv.winfo_height()
@@ -119,7 +116,6 @@ class ImageViewer(tk.Toplevel):
         self._animate_to(self.fit_scale, w / 2, h / 2, animated)
 
     def _animate_to(self, scale, cx, cy, animated=True):
-        """把视图平滑过渡到 (scale, 中心点 cx,cy)。"""
         s0, x0, y0 = self.scale, self.ox if self.ox is not None else cx, \
             self.oy if self.oy is not None else cy
         if not animated:

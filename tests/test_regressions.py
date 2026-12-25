@@ -14,14 +14,13 @@ import exporter
 
 
 class BuildRowsThreadSafetyTests(unittest.TestCase):
-    """_build_rows 在后台线程运行，不得访问任何 Tk 控件。"""
 
     def test_build_rows_no_tk_access(self):
         import dashboard_gui as dg
         with open(dg.__file__, encoding="utf-8") as f:
             src = f.read()
         start = src.index("    def _build_rows(")
-        end = src.index("    # ================= 防撤回", start)
+        end = src.index("    def ensure_recall(", start)
         body = src[start:end]
         for token in ("self.seg", "self.chat", "self.status", "self.btn_",
                       "self.viewer_", "self.progress", "self.slist", "self.multi_"):

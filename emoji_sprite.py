@@ -1,9 +1,3 @@
-# -*- coding: utf-8 -*-
-"""表情名称 -> 索引映射；可选贴图渲染。
-
-默认不随仓库分发任何第三方表情图片。若你合法持有官方 sprite，可把它放到
-assets/wechat_emoji_sprite.png，本模块会自动用它渲染；否则表情会以文字显示。
-"""
 import os
 from PIL import Image
 
@@ -40,7 +34,6 @@ FRAME = {
     "裂开": 137, "脸红": 138, "笑脸": 139, "破涕为笑": 140, "烟花": 141,
     "爆竹": 142, "庆祝": 143, "恐惧": 144, "无语": 145, "失望": 146,
     "生病": 147, "合十": 148,
-    # 新版重复帧
     "抱拳": 115, "再见": 118,
 }
 
@@ -78,7 +71,6 @@ def has(name):
 
 
 def image(name, size):
-    """从 sprite 裁出指定表情并缩放到 size x size，返回 PIL Image。"""
     idx = index(name)
     if not idx:
         return None
@@ -88,8 +80,6 @@ def image(name, size):
     if hit is not None:
         return hit
     global _sprite
-    if not os.path.isfile(SPRITE):
-        return None
     if _sprite is None:
         _sprite = Image.open(SPRITE).convert("RGBA")
     frame = _sprite.crop((0, (idx - 1) * CELL, CELL, idx * CELL))

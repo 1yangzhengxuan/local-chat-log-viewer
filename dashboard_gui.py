@@ -1,12 +1,5 @@
-# -*- coding: utf-8 -*-
-"""本地聊天记录查看器 — 原生桌面 GUI（Material 风格浅蓝主题）。
-
-三栏布局：会话列表 | 聊天阅读区 | 概览与防撤回。
-只读取本地缓存，不主动导出 / 刷新聊天记录。
-
-渲染层说明：圆角、头像、气泡全部走 aa.py 的抗锯齿图形；动效见 animations.py。
-"""
 import datetime
+import queue
 import os
 import re
 import sys
@@ -14,14 +7,14 @@ import threading
 import time
 import tkinter as tk
 
-import theme  # 必须最先 import：设置 DPI 感知
+import theme  
 from theme import P, font, mix
 
 _PROJECT = os.path.dirname(os.path.abspath(__file__))
 if _PROJECT not in sys.path:
     sys.path.insert(0, _PROJECT)
 
-import config  # noqa: F401  保证目录已创建
+import config  
 import data_core as core
 import plain_export
 import animations as anim
@@ -36,7 +29,7 @@ from widgets import (Button, Card, IndeterminateBar, SearchBar, Segmented,
 from soft_scrollbar import SoftScrollbar
 
 MAX_ROWS = 160
-sys.setswitchinterval(0.002)   # 后台线程占用 GIL 时，主线程能更快抢回执行权
+sys.setswitchinterval(0.002)   
 LEFT_W = 304
 RIGHT_W = 330
 
@@ -67,19 +60,24 @@ class App(tk.Tk):
         self._busy = False
         self._pulse = None
         self._head_photo = None
+        self._ui_queue = queue.Queue()
+        self._ui_deadline = []
 
         self._build()
+        self.after(30, self._drain_ui)
         threading.Thread(target=lambda: core.avatar_for("预热"), daemon=True).start()
         if os.environ.get("WXDASH_PERF") or "--perf" in sys.argv:
-            import perf
-            perf.install(self)
+            try:
+                import perf
+                perf.install(self)
+            except ImportError:
+                pass
         self.after(10, lambda: anim.fade_in(self, 260))
         self.after(120, self.full_refresh)
         self.after(600, self.ensure_recall)
         self.after(1500, self.refresh_recall)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
-    # ================= 界面 =================
     def _build(self):
         self.grid_rowconfigure(0, weight=1)
         self.grid_columnconfigure(0, weight=0, minsize=P(LEFT_W))
@@ -89,7 +87,6 @@ class App(tk.Tk):
         self._build_center()
         self._build_right()
 
-    # ---------- 左栏 ----------
     def _build_left(self):
         left = Card(self, fill=theme.SURFACE, radius=28, outer=theme.BG, width=P(LEFT_W))
         left.grid(row=0, column=0, sticky="nsew", padx=(P(14), P(7)), pady=P(14))
@@ -129,7 +126,6 @@ class App(tk.Tk):
                                 height=40, outer=theme.SURFACE)
         self.btn_plain.grid(row=2, column=1, sticky="ew", padx=(P(4), 0))
 
-    # ---------- 中栏 ----------
     def _build_center(self):
         center = Card(self, fill=theme.SURFACE, radius=28, outer=theme.BG)
         center.grid(row=0, column=1, sticky="nsew", padx=P(7), pady=P(14))
@@ -181,7 +177,6 @@ class App(tk.Tk):
         self.after(50, lambda: self.chat.set_empty(
             "选择一个会话", "从左侧列表点开联系人或群聊，阅读本地聊天记录"))
 
-    # ---------- 右栏 ----------
     def _tile(self, parent, row, col, caption, color, big=True):
         t = Card(parent, fill=theme.CONTAINER, radius=18, outer=theme.SURFACE, height=P(70))
         t.grid(row=row, column=col, sticky="ew", padx=P(4), pady=P(4))
@@ -277,12 +272,38 @@ class App(tk.Tk):
                                     lmargin2=P(10))
         self._rec_write([("等待防撤回镜像…", "time")])
 
-    # ================= 通用小工具 =================
     def _set_dot(self, color):
         ph = self._dot_photos.get(color)
         if ph is None:
             ph = self._dot_photos[color] = ImageTk.PhotoImage(aa.circle(P(8), color))
         self.rec_dot.configure(image=ph)
+
+    def _ui(self, fn, delay=0):
+        if threading.current_thread() is threading.main_thread():
+            self.after(delay, fn)
+        else:
+            self._ui_queue.put((time.monotonic() + delay / 1000.0, fn))
+
+    def _drain_ui(self):
+        if self._closed:
+            return
+        now = time.monotonic()
+        pending = []
+        while True:
+            try:
+                deadline, fn = self._ui_queue.get_nowait()
+            except queue.Empty:
+                break
+            if deadline <= now:
+                try:
+                    fn()
+                except Exception:
+                    pass
+            else:
+                pending.append((deadline, fn))
+        for item in pending:
+            self._ui_queue.put(item)
+        self.after(30, self._drain_ui)
 
     def _set_status(self, text, kind="muted"):
         color = {"ok": theme.OK, "err": theme.ERR, "busy": theme.ACCENT,
@@ -319,7 +340,6 @@ class App(tk.Tk):
             cv.create_text(size // 2, size // 2, text=(name or "?")[:1].upper(),
                            font=font(18, True), fill="#FFFFFF")
 
-    # ================= 明文目录 =================
     def _open_plain_root(self):
         try:
             plain_export.open_root()
@@ -337,7 +357,6 @@ class App(tk.Tk):
             self._set_status(f"打开会话明文文件失败：{e}", "err")
 
     def _start_export(self):
-        """后台导出本机聊天记录到 data 目录，完成后自动重载。"""
         if self._busy or self._closed:
             return
         self._busy = True
@@ -348,22 +367,22 @@ class App(tk.Tk):
 
         def report(msg):
             if not self._closed:
-                self.after(0, lambda m=str(msg): self._set_status(m[:120], "busy"))
+                self._ui(0, lambda m=str(msg): self._set_status(m[:120], "busy"))
 
         def work():
             try:
                 import exporter
                 result = exporter.export_once(progress=report)
                 if not self._closed:
-                    self.after(0, lambda: self._set_status(
+                    self._ui(0, lambda: self._set_status(
                         f"导出完成：{result['written']} 个会话 / {result['messages']} 条消息", "ok"))
-                    self.after(100, self.full_refresh)
+                    self._ui(100, self.full_refresh)
             except Exception as e:
                 if not self._closed:
-                    self.after(0, lambda m=str(e): self._set_status(f"导出失败：{m[:120]}", "err"))
+                    self._ui(0, lambda m=str(e): self._set_status(f"导出失败：{m[:120]}", "err"))
             finally:
                 if not self._closed:
-                    self.after(0, self._export_done)
+                    self._ui(0, self._export_done)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -420,9 +439,11 @@ class App(tk.Tk):
         if not item:
             return
         try:
-            path, line = plain_export.open_messages(
+            path, line, located = plain_export.open_messages(
                 self._cur_name, self._sel_file, [item])
-            self._set_status(f"已在 {os.path.basename(path)} 定位到第 {line} 行", "ok")
+            msg = (f"已在 {os.path.basename(path)} 定位到第 {line} 行" if located
+                   else f"已打开 {os.path.basename(path)}，第 {line} 行（请按 Ctrl+G 跳转）")
+            self._set_status(msg, "ok" if located else "warn")
         except Exception as e:
             self._set_status(f"打开明文文件失败：{e}", "err")
 
@@ -432,17 +453,17 @@ class App(tk.Tk):
             self._set_status("请先点击消息进行选择", "warn")
             return
         try:
-            path, line = plain_export.open_messages(
+            path, line, located = plain_export.open_messages(
                 self._cur_name, self._sel_file, items)
-            self._set_status(
-                f"已在 {os.path.basename(path)} 定位到第 {line} 行（{len(items)} 条选中）",
-                "ok")
+            if located:
+                msg = f"已在 {os.path.basename(path)} 定位到第 {line} 行（{len(items)} 条选中）"
+            else:
+                msg = f"已打开 {os.path.basename(path)}，第 {line} 行（请按 Ctrl+G 跳转）"
+            self._set_status(msg, "ok" if located else "warn")
         except Exception as e:
             self._set_status(f"打开明文文件失败：{e}", "err")
 
-    # ================= 本地数据 =================
     def full_refresh(self):
-        """只读取本地缓存，不导出、不重读密钥、不联网。"""
         if self._busy or self._closed:
             return
         self._busy = True
@@ -459,15 +480,15 @@ class App(tk.Tk):
                 except Exception:
                     pass
                 if not self._closed:
-                    self.after(0, lambda: self._apply_data(d))
+                    self._ui(0, lambda: self._apply_data(d))
             except Exception as e:
                 msg = str(e)
                 if not self._closed:
-                    self.after(0, lambda: self._set_status(f"读取失败：{msg}", "err"))
+                    self._ui(0, lambda: self._set_status(f"读取失败：{msg}", "err"))
             finally:
                 self._busy = False
                 if not self._closed:
-                    self.after(500, self._refresh_done)
+                    self._ui(500, self._refresh_done)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -497,7 +518,6 @@ class App(tk.Tk):
             age_text, kind = "数据截止时间未知", "warn"
         self._set_status(age_text, kind)
 
-    # ================= 会话列表 =================
     def _on_search(self, _e=None):
         if self._search_job:
             self.after_cancel(self._search_job)
@@ -510,7 +530,6 @@ class App(tk.Tk):
         sel_name = next((n for n, f, _ in self._sessions if f == self._sel_file), None)
         self.slist.set_rows(rows[:MAX_ROWS], selected=sel_name)
 
-    # ================= 聊天阅读 =================
     def open_session(self, file, name):
         self._sel_file = file
         self._cur_name = name
@@ -521,12 +540,11 @@ class App(tk.Tk):
         self.chat.set_empty("正在读取会话", "", loading=True)
         gen = self._gen = self._gen + 1
         t0 = time.monotonic()
-        mode = self.seg.get()  # 在主线程读取 Tk 控件，后台线程不得访问
+        mode = self.seg.get()  
 
         def later(fn):
-            # 动画至少显示 350ms；执行前再查一次 gen，防止旧会话覆盖新会话
             wait = max(0, int(350 - (time.monotonic() - t0) * 1000))
-            self.after(wait, lambda: gen == self._gen and not self._closed and fn())
+            self._ui(lambda: gen == self._gen and not self._closed and fn(), wait)
 
         def work():
             try:
@@ -545,7 +563,6 @@ class App(tk.Tk):
         threading.Thread(target=work, daemon=True).start()
 
     def _start_view(self, items, rec):
-        """切换「记录 / 复原」：行数据在后台线程构建，不阻塞界面。"""
         if self._closed:
             return
         gen = self._gen = self._gen + 1
@@ -555,7 +572,7 @@ class App(tk.Tk):
             rows, sub, empty = self._build_rows(items, rec, mode)
             self.chat.prefetch(rows)
             if not self._closed and gen == self._gen:
-                self.after(0, lambda: self._present(rows, sub, empty))
+                self._ui(0, lambda: self._present(rows, sub, empty))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -569,10 +586,6 @@ class App(tk.Tk):
             self.chat.set_items(rows)
 
     def _build_rows(self, items, rec, mode="记录"):
-        """纯数据处理（可在线程中运行）：返回 (行列表, 副标题, 空状态或 None)。
-
-        注意：不得在此访问任何 Tk 控件，mode 由调用方在主线程取好传入。
-        """
         rows = []
         if mode == "复原":
             got = rec.get("items") or []
@@ -639,7 +652,6 @@ class App(tk.Tk):
                          text, mine, media, False, kind, qwho, qorig, ts))
         return rows, sub, None
 
-    # ================= 防撤回 =================
     def ensure_recall(self):
         def work():
             r = core.start_recall()
@@ -648,7 +660,7 @@ class App(tk.Tk):
                 for x in list(s["recent"]) + list(s["revocations"]):
                     x["name"] = core.chat_name(x["chat"])
             if not self._closed:
-                self.after(0, lambda: self._apply_recall(r, s))
+                self._ui(0, lambda: self._apply_recall(r, s))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -660,9 +672,9 @@ class App(tk.Tk):
             s = core.recall_snapshot()
             if s.get("ok"):
                 for x in list(s["recent"]) + list(s["revocations"]):
-                    x["name"] = core.chat_name(x["chat"])      # 首次会扫描目录，放在线程里
+                    x["name"] = core.chat_name(x["chat"])      
             if not self._closed:
-                self.after(0, lambda: self._apply_recall(None, s))
+                self._ui(0, lambda: self._apply_recall(None, s))
 
         threading.Thread(target=work, daemon=True).start()
         self.after(5000, self.refresh_recall)

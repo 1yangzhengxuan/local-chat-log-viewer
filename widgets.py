@@ -1,9 +1,3 @@
-# -*- coding: utf-8 -*-
-"""自绘控件：抗锯齿圆角卡片、按钮（含水波纹）、搜索框、分段控件、进度条。
-
-做法：控件本身是一块纯色画布，四个角盖上「反向圆角」贴片（aa.corner_tiles），
-圆弧边缘由 PIL 超采样生成，所以没有颗粒感；颜色变化（悬停、聚焦）只需改画布底色，非常流畅。
-"""
 import tkinter as tk
 import tkinter.font as tkfont
 
@@ -57,7 +51,6 @@ class RoundBase(tk.Canvas):
 
 
 class Card(RoundBase):
-    """圆角卡片；子控件放在 .body 里（背景色与卡片一致）。"""
 
     def __init__(self, master, fill=theme.SURFACE, radius=24, outer=theme.BG,
                  width=None, height=None):
@@ -73,7 +66,6 @@ class Card(RoundBase):
                            height=max(1, e.height - 2 * self._inset))
 
     def fit_height(self):
-        """按内容自适应高度（用于不拉伸的卡片）。"""
         self.update_idletasks()
         self.configure(height=self.body.winfo_reqheight() + 2 * self._inset)
 
@@ -229,7 +221,6 @@ class SearchBar(RoundBase):
         self.entry.bind("<KeyRelease>", self._changed)
         self._show_placeholder()
 
-    # 占位符直接写在输入框里（灰色），获得焦点时清掉
     def _show_placeholder(self):
         self._ph_on = True
         self.entry.delete(0, "end")
@@ -381,7 +372,6 @@ class Segmented(RoundBase):
 
 
 class IndeterminateBar(tk.Canvas):
-    """Material 线性不确定进度条：空闲时完全透明。"""
 
     def __init__(self, master, bg, height=4, color=theme.ACCENT, track=theme.SELECTED):
         super().__init__(master, bg=bg, height=P(height), width=P(40),

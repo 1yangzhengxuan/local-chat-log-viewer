@@ -1,9 +1,3 @@
-# -*- coding: utf-8 -*-
-"""从本机微信数据库导出聊天记录到程序的 data 目录。
-
-由 GUI 调用 export_once()；也可命令行运行：python exporter.py
-数据目录自动探测，无需配置。
-"""
 import os
 import sys
 import re
@@ -21,7 +15,6 @@ from wechatauto.db import WeChatDB
 
 
 def detect_db_dir():
-    """探测微信 4.x 数据目录：环境变量 > 常见位置。"""
     env = os.environ.get("CHATVIEW_WECHAT_DIR")
     if env and os.path.isdir(env):
         return env
@@ -68,7 +61,6 @@ def load_state():
 
 
 def write_atomic(path, text):
-    """先写临时文件再替换，面板不会读到写了一半的记录。"""
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(text)
@@ -80,7 +72,6 @@ def save_state(state):
 
 
 def download(md, username, lid, folder, seen):
-    """下载单个媒体，返回相对路径。目录只在首次或返回值无效时扫描。"""
     if folder not in seen:
         seen[folder] = set(os.listdir(folder)) if os.path.isdir(folder) else set()
     path = md.download_media(username, lid, save_dir=folder)
@@ -129,11 +120,9 @@ def _emoji_mark(body):
 
 
 def fmt_content(m, own_wxid):
-    """把微信原始正文转成可读文本，模仿聊天界面里的卡片显示。"""
     body = str(m.get("content") or "").strip()
     if not body:
         return ""
-    # 群聊正文自带 "wxid_xxx: " 前缀，与发送者重复，去掉
     body = re.sub(r"^(wxid_[A-Za-z0-9_]+|[\w-]+@chatroom):\s*", "", body)
     mtype = m.get("type") or ""
     if mtype == "系统消息":
@@ -208,11 +197,6 @@ def fmt_content(m, own_wxid):
 
 
 def content_signature(msgs):
-    """对消息内容做稳定哈希，覆盖历史消息被编辑但条数/最新时间不变的情况。
-
-    只取影响导出结果的字段：local_id、create_time、sender_username、type、content。
-    用 JSON 编码避免字段值里的分隔符造成碰撞。
-    """
     h = hashlib.blake2b(digest_size=16)
     for m in msgs:
         part = json.dumps([
@@ -225,7 +209,6 @@ def content_signature(msgs):
 
 
 def refresh_keys(db):
-    """强制从 Weixin.exe 内存重读密钥并校验，失败则保留现有缓存。"""
     try:
         found = db.extract_keys()
         if not found:
@@ -240,7 +223,6 @@ def refresh_keys(db):
 
 
 def export_once(progress=None, download_media=True, full=False, key_scan=True):
-    """执行一次导出。progress(msg) 用于上报进度，返回统计字典。"""
     global DOWNLOAD_MEDIA
     DOWNLOAD_MEDIA = download_media
 
@@ -288,7 +270,6 @@ def export_once(progress=None, download_media=True, full=False, key_scan=True):
         last = float(msgs[-1].get("create_time") or 0)
         latest = max(latest, last)
         total_msgs += len(msgs)
-        # 指纹：条数 + 最新时间 + 内容哈希（覆盖历史消息编辑）+ 媒体开关
         sig = {
             "count": len(msgs),
             "last": last,
@@ -305,7 +286,7 @@ def export_once(progress=None, download_media=True, full=False, key_scan=True):
         if not fname:
             base = safe_name(name, username)
             fname = base + ".md"
-            if fname.lower() in used:  # 同名联系人不再互相覆盖
+            if fname.lower() in used:  
                 fname = "%s_%s.md" % (base, safe_name(username, "id")[-8:])
             used.add(fname.lower())
         media = old.get("media", {})
@@ -350,7 +331,7 @@ def export_once(progress=None, download_media=True, full=False, key_scan=True):
 
         write_atomic(os.path.join(OUT_DIR, fname), "\n".join(lines))
         state[username] = {"file": fname, "sig": sig, "media": media}
-        save_state(state)  # 逐会话保存，中断后可续传
+        save_state(state)  
         written += 1
 
     say("未变化跳过：", skipped, " 媒体失败：", media_fail)

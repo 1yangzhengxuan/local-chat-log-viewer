@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-"""纯数据层：扫描导出记录、读取防撤回镜像。不启动任何服务，不依赖网页。"""
 import os
 import re
 import sys
@@ -45,7 +43,6 @@ def classify(line):
 
 
 def _data_signature():
-    """用文件 mtime / size 作为缓存指纹；导出变化后自动失效。"""
     sig = []
     for p in glob.glob(os.path.join(EXPORT_ROOT, "*.md")):
         try:
@@ -55,8 +52,6 @@ def _data_signature():
             continue
     media_root = os.path.join(EXPORT_ROOT, "_媒体文件")
     if os.path.isdir(media_root):
-        # 递归记录每个媒体文件与子目录的 mtime/size：
-        # 只记根目录 mtime 会漏掉子目录内新增/修改的文件（根 mtime 不变）
         for root, dirs, files in os.walk(media_root):
             dirs.sort()
             for name in sorted(files):
@@ -140,18 +135,12 @@ _cache_chat_names = {}
 
 
 def sender_name(wxid):
-    """返回成员显示名：先查本地昵称索引，查不到原样返回 ID。
-
-    发行版是纯查看器，不做数据库解密/密钥扫描，也不生成昵称——
-    本函数只查 build_data 已建立的本地索引，功能边界到此为止。
-    """
     if not wxid:
         return ""
     return _chat_name_index.get(wxid) or wxid
 
 
 def chat_name(chat):
-    """把会话 username 映射为可读昵称（优先用 build_data 建立的索引）。"""
     if not chat:
         return "未知会话"
     if chat in _cache_chat_names:
@@ -187,7 +176,6 @@ def _ro_uri(path):
 
 
 def clean_recall_text(raw):
-    """把防撤回库里的原文清理成可读文本，返回 (sender, text)。"""
     s = str(raw or "").strip()
     sender = ""
     m = re.match(r"^([\w.@-]+):\s*\n", s)
@@ -314,14 +302,16 @@ def parse_session(text):
 
 
 def media_path(rel):
-    """把导出记录里的相对媒体路径转成绝对路径。"""
     if not rel:
         return ""
-    return os.path.join(EXPORT_ROOT, rel.replace("/", os.sep))
+    root = os.path.abspath(EXPORT_ROOT)
+    p = os.path.abspath(os.path.join(root, rel.replace("/", os.sep)))
+    if p != root and not p.startswith(root + os.sep):
+        return ""
+    return p
 
 
 def emoji_media_path(md5):
-    """按表情 md5 查找本地缓存图片（gif/png/jpg/webp）。"""
     if not md5:
         return ""
     for ext in (".gif", ".png", ".jpg", ".jpeg", ".webp"):
@@ -332,7 +322,6 @@ def emoji_media_path(md5):
 
 
 def split_quote(text):
-    """解析 〔引用|谁|原文〕正文 或 [引用|谁|原文]正文 → (引用人, 引用原文, 正文)"""
     s = str(text or "")
     if s.startswith("〔引用|"):
         end = s.find("〕")
@@ -356,14 +345,12 @@ _cache_avatars = None
 
 
 def avatar_for(name_or_id):
-    """按显示名或会话 ID 找已导出的头像文件。"""
     global _cache_avatars
     if _cache_avatars is None:
         _cache_avatars = {}
         if os.path.isdir(AVATAR_DIR):
             for fn in os.listdir(AVATAR_DIR):
                 _cache_avatars[os.path.splitext(fn)[0]] = os.path.join(AVATAR_DIR, fn)
-        # 会话名 → username 映射（从导出 md 头部）
         for p in glob.glob(os.path.join(EXPORT_ROOT, "*.md")):
             try:
                 head = open(p, encoding="utf-8").read(512)
@@ -381,8 +368,8 @@ def avatar_for(name_or_id):
     if not name_or_id:
         return ""
     if name_or_id == "我":
-        own = getattr(config, "WXID", "") or "wxid_6w9dg89yq0nl22"
-        return _cache_avatars.get(own, "")
+        own = getattr(config, "WXID", "")
+        return _cache_avatars.get(own, "") if own else ""
     return _cache_avatars.get(name_or_id, "")
 
 
@@ -394,7 +381,6 @@ def fmt_time(ts):
 
 
 def brief(text, limit=80):
-    """把消息正文压成一行可读摘要：XML 取标题，普通文本截断。"""
     s = str(text or "").strip()
     if not s:
         return "（非文本消息）"
@@ -420,7 +406,6 @@ _RUNTIME = {}
 
 
 def start_recall():
-    """发行版为纯查看器：不启动任何数据库解密 / 进程内存扫描 / 后台监听。"""
     return {"ok": False, "error": "发行版仅提供本地记录查看，不含数据库解密与监听功能"}
 
 

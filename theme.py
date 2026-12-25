@@ -1,9 +1,3 @@
-# -*- coding: utf-8 -*-
-"""设计令牌（Material 3 风格浅蓝主题）+ DPI / 缩放 + 统一字体。
-
-必须在创建 Tk 窗口之前 import，这样 DPI 感知才会生效，避免 Windows 拉伸位图产生颗粒感。
-所有字号都用「像素」定义（Tk 里负数字号 = 像素），所以聊天区、标签、按钮的文字大小体系完全一致。
-"""
 import os
 
 
@@ -34,7 +28,6 @@ SCALE = UI_SCALE * DENSITY
 
 
 def P(value):
-    """逻辑像素 → 物理像素。"""
     return max(1, int(round(float(value) * SCALE)))
 
 
@@ -42,17 +35,15 @@ F = "Microsoft YaHei UI"
 
 
 def font(size, bold=False):
-    """size 为逻辑像素；返回 Tk 字体元组（负数 = 像素）。"""
     return (F, -P(size), "bold") if bold else (F, -P(size))
 
 
-# ---------- 颜色 ----------
-BG = "#EDF2FA"            # 应用背景：带一点蓝的浅灰
-SURFACE = "#FBFCFF"       # 卡片：柔和的白，不是纯白
-CONTAINER = "#EEF3FA"     # 卡片内的次级容器（搜索框、数据块）
+BG = "#EDF2FA"            
+SURFACE = "#FBFCFF"       
+CONTAINER = "#EEF3FA"     
 CONTAINER_HI = "#E1EAF7"
-HOVER = "#EEF3FB"         # 列表悬停
-SELECTED = "#D3E3FD"      # 选中 / 主色容器
+HOVER = "#EEF3FB"         
+SELECTED = "#D3E3FD"      
 ACCENT = "#0B57D0"
 ACCENT_DARK = "#062E6F"
 ACCENT_SOFT = "#A8C7FA"
@@ -88,7 +79,6 @@ def _rgb(c):
 
 
 def mix(c1, c2, t):
-    """#RRGGBB 线性插值。"""
     try:
         t = max(0.0, min(1.0, float(t)))
         a, b = _rgb(c1), _rgb(c2)

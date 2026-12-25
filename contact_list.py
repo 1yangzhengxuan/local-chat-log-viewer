@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-"""虚拟化会话列表：Canvas 自绘，抗锯齿圆角，悬停/选中颜色平滑过渡，惯性滚动。"""
 import time
 import tkinter as tk
 import tkinter.font as tkfont
@@ -56,7 +54,6 @@ class ContactList(tk.Frame):
         self.canvas.bind("<Motion>", self._on_motion)
         self.canvas.bind("<Leave>", lambda e: self._set_hover(None))
 
-    # ---------- 事件 ----------
     def _on_wheel(self, event):
         if event.num == 4:
             dy = -P(70)
@@ -94,7 +91,6 @@ class ContactList(tk.Frame):
             self._hover_t.setdefault(idx, 0.0)
         self._ensure_timer()
 
-    # ---------- 数据 ----------
     def set_rows(self, rows, selected=None):
         self.rows = rows
         self.selected = selected
@@ -114,7 +110,6 @@ class ContactList(tk.Frame):
             self._sel_t.setdefault(name, 0.0)
         self._ensure_timer()
 
-    # ---------- 动画 ----------
     def _ensure_timer(self):
         if self._timer is None:
             self._last = time.perf_counter()
@@ -158,7 +153,6 @@ class ContactList(tk.Frame):
         if busy:
             self._timer = self.after(anim.FRAME_MS, self._tick)
 
-    # ---------- 绘制 ----------
     def _redraw(self, force=False):
         cw = self.canvas.winfo_width() or P(300)
         top = self.canvas.canvasy(0)
