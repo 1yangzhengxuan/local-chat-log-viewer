@@ -1,3 +1,5 @@
+"""表情名称到帧索引的映射；可选贴图渲染，缺失时降级为文字。"""
+
 import os
 from PIL import Image
 

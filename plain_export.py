@@ -1,3 +1,5 @@
+"""明文聊天记录：生成 TXT、在记事本中定位消息行与唯一目录名。"""
+
 import ctypes
 import os
 import re
@@ -5,6 +7,7 @@ import subprocess
 import time
 
 import config
+from row_model import as_row
 
 ROOT = os.path.join(config.DATA_DIR, "明文聊天记录")
 os.makedirs(ROOT, exist_ok=True)
@@ -98,8 +101,13 @@ def open_session_file(name, file=None):
 
 
 def locate_message_line(lines, item):
-    day, tm, sender, body = (list(item) + [""] * 4)[:4]
-    raw_ts = item[10] if len(item) > 10 else ""
+    """在明文 TXT 行列表中定位 item 对应消息的行号（1 起）。
+
+    item 为 MessageRow 或旧 11 元组；用 ts 与发送者双重匹配，失败回退正文前缀。
+    """
+    r = as_row(item)
+    day, tm, sender, body = r.show_day, r.show_time, r.sender, r.text
+    raw_ts = r.ts
     needle = f"[{raw_ts}" if raw_ts else f"[{day} {tm}"
     for i, line in enumerate(lines, 1):
         if needle in line and (not sender or f"**{sender}**" in line):

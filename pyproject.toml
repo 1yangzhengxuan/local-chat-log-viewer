@@ -20,13 +20,10 @@ dependencies = [
 dev = ["pyinstaller>=6.0"]
 
 [tool.setuptools]
-package-dir = { "" = "src" }
+packages = ["wechatauto"]
 py-modules = [
     "aa", "animations", "app_log", "chat_view", "config", "contact_list",
     "dashboard_gui", "data_core", "emoji_sprite", "exporter",
-    "image_viewer", "importers", "plain_export", "row_model",
+    "image_viewer", "plain_export", "row_model",
     "soft_scrollbar", "theme", "widgets", "wxgf",
 ]
-
-[tool.unittest]
-start-dir = "src/tests"

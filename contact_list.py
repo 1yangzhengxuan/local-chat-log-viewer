@@ -1,3 +1,5 @@
+"""左栏会话列表：圆角行、悬停态、搜索过滤与选中态。"""
+
 import time
 import tkinter as tk
 import tkinter.font as tkfont

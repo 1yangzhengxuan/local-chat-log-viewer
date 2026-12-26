@@ -33,3 +33,13 @@ class MessageRow(NamedTuple):
     qwho: str = ""
     qorig: str = ""
     ts: str = ""
+
+
+def as_row(it):
+    """把旧的 11 元组归一化为 MessageRow；已是 MessageRow 则原样返回。"""
+    if isinstance(it, MessageRow):
+        return it
+    seq = list(it)
+    fields = MessageRow._fields
+    return MessageRow(**{name: (seq[i] if i < len(seq) else MessageRow().__getattribute__(name))
+                         for i, name in enumerate(fields)})

@@ -1,3 +1,5 @@
+"""抗锯齿图形：圆角矩形/圆形蒙版、头像与图片圆角处理。"""
+
 from collections import OrderedDict
 
 from PIL import Image, ImageChops, ImageDraw

@@ -1,3 +1,5 @@
+"""轻量动效：淡入、按压脉冲、数值计数与平滑滚动。"""
+
 import math
 import time
 
@@ -68,6 +70,8 @@ class _Anim:
                 return
             self.step(self.easing(p))
         except Exception:
+            import app_log
+            app_log.log.exception("动画回调异常")
             self.cancelled = True
             return
         self.job = self.w.after(FRAME_MS, self._tick)

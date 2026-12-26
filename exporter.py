@@ -1,3 +1,7 @@
+"""导出器：读取本机微信加密数据库并增量导出为统一 Markdown。
+
+指纹含内容哈希，覆盖历史消息编辑；写文件采用原子替换。"""
+
 import os
 import sys
 import re

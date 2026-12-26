@@ -1,3 +1,5 @@
+"""主程序入口：三栏布局、后台数据构建、导出/明文定位与多选交互。"""
+
 import datetime
 import queue
 import os
@@ -63,6 +65,7 @@ class App(tk.Tk):
         self._head_photo = None
         self._ui_queue = queue.Queue()
         self._ui_deadline = []
+        app_log.init()
 
         self._build()
         self.after(30, self._drain_ui)
@@ -587,6 +590,13 @@ class App(tk.Tk):
             self.chat.set_items(rows)
 
     def _build_rows(self, items, rec, mode="记录"):
+        """在后台线程把原始消息构建为 MessageRow 列表。
+
+        items: parse_session 的 [(时间戳, 发送者, 正文, 媒体), ...]
+        rec:   recall_snapshot 的结果字典
+        mode:  "记录" 或 "复原"，由主线程读取 seg 后传入
+        返回 (rows: list[MessageRow], sub: 副标题, empty: 空状态元组或 None)
+        """
         rows = []
         if mode == "复原":
             got = rec.get("items") or []
@@ -659,13 +669,12 @@ class App(tk.Tk):
 
     def ensure_recall(self):
         def work():
-            r = core.start_recall()
             s = core.recall_snapshot()
             if s.get("ok"):
                 for x in list(s["recent"]) + list(s["revocations"]):
                     x["name"] = core.chat_name(x["chat"])
             if not self._closed:
-                self._ui(0, lambda: self._apply_recall(r, s))
+                self._ui(0, lambda: self._apply_recall(None, s))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -699,16 +708,10 @@ class App(tk.Tk):
     def _apply_recall(self, start, r):
         if self._closed:
             return
-        if start and not start.get("ok"):
-            self._stop_pulse()
-            self.rec_status.configure(text="未启动：" + start.get("error", "未知")[:20],
-                                      fg=theme.ERR)
-            self._set_dot(theme.ERR)
         if not r.get("ok"):
-            if not (start and not start.get("ok")):
-                self._stop_pulse()
-                self.rec_status.configure(text="离线 · 镜像库未创建", fg=theme.ERR)
-                self._set_dot(theme.ERR)
+            self._stop_pulse()
+            self.rec_status.configure(text="无历史镜像库", fg=theme.MUTED)
+            self._set_dot(theme.MUTED)
             return
         self._stop_pulse()
         self.rec_status.configure(text="只读查看历史镜像", fg=theme.MUTED)
@@ -735,6 +738,7 @@ class App(tk.Tk):
         self._closed = True
         self._stop_pulse()
         core.stop_recall()
+        self.chat.destroy()
         self.destroy()
 
 

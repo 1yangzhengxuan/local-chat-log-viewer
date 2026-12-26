@@ -1,3 +1,5 @@
+"""纯数据层：扫描导出 Markdown、解析消息与会话、读取防撤回镜像。"""
+
 import os
 import re
 import glob
@@ -286,19 +288,40 @@ def read_session(file):
         return f.read()
 
 
+HEADER_PREFIXES = ("# ", "- 账号/ID", "- 消息数", "- 时间范围")
+LAST_PARSE_DROPS = 0
+
+
 def parse_session(text):
+    """解析会话 Markdown，返回 [(时间戳, 发送者, 正文, 媒体), ...]。
+
+    头部元数据与空行按预期跳过；其它无法识别的非空行计入 LAST_PARSE_DROPS
+    并写日志，避免格式变化时静默丢数据。
+    """
+    global LAST_PARSE_DROPS
     out = []
+    dropped = []
     for ln in text.splitlines():
+        s = ln.strip()
         m = msg_pat.match(ln)
-        if not m:
+        if m:
+            body = m.group(3)
+            media = ""
+            mm = media_pat.search(body)
+            if mm:
+                media = mm.group(0)[1:-1].replace("\\", "/")
+                body = media_pat.sub("", body).strip()
+            out.append((m.group(1), m.group(2), body, media))
             continue
-        body = m.group(3)
-        media = ""
-        mm = media_pat.search(body)
-        if mm:
-            media = mm.group(0)[1:-1].replace("\\", "/")
-            body = media_pat.sub("", body).strip()
-        out.append((m.group(1), m.group(2), body, media))
+        if not s or s == "---" or s.startswith(HEADER_PREFIXES):
+            continue
+        dropped.append(s[:120])
+    LAST_PARSE_DROPS = len(dropped)
+    if dropped:
+        import app_log
+        app_log.init()
+        app_log.log.warning("parse_session 丢弃 %d 行无法识别内容: %s",
+                            len(dropped), dropped[:3])
     return out
 
 

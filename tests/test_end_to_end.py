@@ -55,6 +55,37 @@ class EmojiFallbackTests(unittest.TestCase):
             emoji_sprite.SPRITE = old
             emoji_sprite._sprite = None
 
+    def test_segments_and_image_with_sprite(self):
+        import tempfile
+        from PIL import Image
+        old = emoji_sprite.SPRITE
+        emoji_sprite._sprite = None
+        emoji_sprite._cache.clear()
+        with tempfile.TemporaryDirectory() as td:
+            sprite = os.path.join(td, "sprite.png")
+            Image.new("RGBA", (emoji_sprite.CELL, emoji_sprite.CELL * 148),
+                      (0, 0, 0, 0)).save(sprite)
+            emoji_sprite.SPRITE = sprite
+            try:
+                self.assertTrue(emoji_sprite.has("微笑"))
+                im = emoji_sprite.image("微笑", 24)
+                self.assertIsNotNone(im)
+                self.assertEqual(im.size, (24, 24))
+                import chat_view
+                root = chat_view.tk.Tk()
+                root.withdraw()
+                try:
+                    view = chat_view.ChatView(root)
+                    segs = view._segments("你好[微笑]呀")
+                    self.assertIn(("emoji", "微笑"), segs)
+                    view.destroy()
+                finally:
+                    root.destroy()
+            finally:
+                emoji_sprite.SPRITE = old
+                emoji_sprite._sprite = None
+                emoji_sprite._cache.clear()
+
 
 class MessageRowTests(unittest.TestCase):
     def test_namedtuple_fields(self):

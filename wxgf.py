@@ -1,3 +1,5 @@
+"""把 WXAM/WXGF 表情首帧转换为 JPG。"""
+
 import os
 import shutil
 import subprocess

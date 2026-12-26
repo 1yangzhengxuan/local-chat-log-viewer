@@ -1,3 +1,5 @@
+"""图片放大查看器：滚轮缩放、拖拽、适应窗口与 ESC 关闭。"""
+
 import os
 import tkinter as tk
 from tkinter import messagebox

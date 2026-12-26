@@ -1,3 +1,5 @@
+"""基础控件：圆角按钮、卡片、搜索栏、分段控件与标签。"""
+
 import tkinter as tk
 import tkinter.font as tkfont
 

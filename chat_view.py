@@ -1,3 +1,7 @@
+"""Canvas 自绘聊天视图：气泡、头像、引用、图片、多选与命中检测。
+
+渲染行统一使用 row_model.MessageRow，禁止裸下标访问。"""
+
 import math
 import os
 import re
@@ -12,6 +16,7 @@ from PIL import Image, ImageTk
 import aa
 import app_log
 import animations as anim
+from row_model import as_row
 import emoji_sprite
 import theme
 import wxgf
@@ -48,6 +53,7 @@ class ChatView(tk.Frame):
         self.items = []
         self.layout = []
         self.total = 0
+        app_log.init()
         self._photos = OrderedDict()
         self._photo_limit = 400
         self._keep = {}        
@@ -295,7 +301,7 @@ class ChatView(tk.Frame):
 
     def prefetch(self, items):
         for it in items:
-            media = it.media if hasattr(it, "media") else (it[5] if len(it) > 5 else "")
+            media = as_row(it).media
             if not media:
                 continue
             real = media
@@ -537,7 +543,7 @@ class ChatView(tk.Frame):
     def set_items(self, items, animate=True):
         self._stop_spin()
         self._empty = None
-        self.items = items
+        self.items = [as_row(it) for it in items]
         self.selected.clear()
         self._anchor = None
         self._context_index = None
@@ -567,6 +573,10 @@ class ChatView(tk.Frame):
         self._draw_empty(animate=True)
 
     def _layout(self):
+        """按当前宽度计算每条 MessageRow 的 y 坐标、行高与气泡尺寸。
+
+        只访问 MessageRow 命名字段；结果写入 self.layout，供 _render 使用。
+        """
         self.layout = []
         cw = self.canvas.winfo_width() or P(800)
         line_h = P(LINE_H)
@@ -579,16 +589,10 @@ class ChatView(tk.Frame):
         left_limit, right_limit = P(64), cw - P(64)
 
         for it in self.items:
-            if hasattr(it, "show_day"):
-                day, tm, sender, body, mine, media, is_recall = (
-                    it.show_day, it.show_time, it.sender, it.text,
-                    it.mine, it.media, it.is_recall)
-                kind, qwho, qorig = it.kind, it.qwho, it.qorig
-            else:
-                day, tm, sender, body, mine, media, is_recall = it[:7]
-                kind = it[7] if len(it) > 7 else "normal"
-                qwho = it[8] if len(it) > 8 else ""
-                qorig = it[9] if len(it) > 9 else ""
+            day, tm, sender, body, mine, media, is_recall = (
+                it.show_day, it.show_time, it.sender, it.text,
+                it.mine, it.media, it.is_recall)
+            kind, qwho, qorig = it.kind, it.qwho, it.qorig
             if kind == "emoji":
                 body = ""
             day_h = P(34) if day else 0

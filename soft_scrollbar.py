@@ -1,3 +1,5 @@
+"""自绘柔和滚动条，支持 DPI 缩放与最小滑块长度。"""
+
 import tkinter as tk
 
 from theme import P
