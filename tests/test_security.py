@@ -36,18 +36,35 @@ class MediaPathTests(unittest.TestCase):
         self.assertTrue(p.endswith(os.path.join("_媒体文件", "图片", "sample.jpg")))
 
 
-class NotepadGotoTests(unittest.TestCase):
-    def test_no_foreground_fallback(self):
+class PlainWindowTests(unittest.TestCase):
+    def test_no_key_injection_or_sleep(self):
         with open(plain_export.__file__, encoding="utf-8") as f:
             src = f.read()
-        body = src.split("def _send_notepad_goto")[1].split("def open_messages")[0]
-        self.assertNotIn("or u.GetForegroundWindow()", body)
-        self.assertIn("notepad.exe", src)
+        self.assertNotIn("keybd_event", src)
+        self.assertNotIn("time.sleep", src)
+        self.assertNotIn("GetForegroundWindow", src)
+        self.assertIn("def open_plain_window", src)
 
-    def test_open_messages_returns_located_flag(self):
-        with open(plain_export.__file__, encoding="utf-8") as f:
-            src = f.read()
-        self.assertIn("return path, line, located", src)
+    def test_open_messages_without_parent(self):
+        import tempfile
+        import config
+        old_root, old_export = plain_export.ROOT, config.EXPORT_ROOT
+        with tempfile.TemporaryDirectory() as td:
+            plain_export.ROOT = td
+            config.EXPORT_ROOT = td
+            try:
+                os.makedirs(os.path.join(td, "甲"), exist_ok=True)
+                with open(os.path.join(td, "甲", "聊天记录.txt"),
+                          "w", encoding="utf-8-sig") as f:
+                    f.write("`[2026-12-06 20:01:00]` **乙**：你好\n")
+                from row_model import MessageRow
+                row = MessageRow(ts="2026-12-06 20:01:00", sender="乙", text="你好")
+                path, line, located = plain_export.open_messages("甲", None, [row])
+                self.assertEqual(line, 1)
+                self.assertFalse(located)
+                self.assertTrue(os.path.isfile(path))
+            finally:
+                plain_export.ROOT, config.EXPORT_ROOT = old_root, old_export
 
 
 class HardcodeTests(unittest.TestCase):

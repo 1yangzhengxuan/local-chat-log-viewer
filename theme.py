@@ -1,6 +1,7 @@
 """主题常量与 DPI 感知设置；P() 按缩放系数换算物理像素。"""
 
 import os
+import app_log
 
 
 def _enable_dpi_awareness():
@@ -13,8 +14,8 @@ def _enable_dpi_awareness():
         except Exception:
             try:
                 ctypes.windll.user32.SetProcessDPIAware()
-            except Exception:
-                pass
+            except Exception as _e:
+                app_log.log.warning('theme.py: 忽略异常 %%s', _e)
         try:
             dpi = ctypes.windll.user32.GetDpiForSystem()
         except Exception:

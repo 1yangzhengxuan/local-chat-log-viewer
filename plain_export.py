@@ -1,10 +1,8 @@
-"""明文聊天记录：生成 TXT、在记事本中定位消息行与唯一目录名。"""
+"""明文聊天记录：生成 TXT、在内置只读窗口定位消息行与唯一目录名。"""
 
-import ctypes
 import os
 import re
-import subprocess
-import time
+import tkinter as tk
 
 import config
 from row_model import as_row
@@ -120,78 +118,42 @@ def locate_message_line(lines, item):
     return 1
 
 
-def _process_name(pid):
-    k = ctypes.windll.kernel32
-    h = k.OpenProcess(0x1000, False, pid)
-    if not h:
-        return ""
-    try:
-        buf = ctypes.create_unicode_buffer(260)
-        k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(ctypes.c_ulong(260)))
-        return os.path.basename(buf.value).lower()
-    finally:
-        k.CloseHandle(h)
+def open_plain_window(parent, path, line):
+    """在内置只读 Toplevel 窗口显示明文并高亮定位到第 line 行。"""
+    import theme
+    win = tk.Toplevel(parent)
+    win.title(os.path.basename(path))
+    win.geometry("760x560")
+    win.configure(bg=theme.SURFACE)
+
+    bar = tk.Frame(win, bg=theme.SURFACE)
+    bar.pack(fill="x", padx=10, pady=(10, 4))
+    tk.Label(bar, text=f"明文记录 · 第 {line} 行", bg=theme.SURFACE,
+             fg=theme.MUTED, font=theme.font(11)).pack(side="left")
+    tk.Button(bar, text="关闭", command=win.destroy, bg=theme.CONTAINER,
+              fg=theme.TXT, relief="flat", padx=12, pady=4).pack(side="right")
+
+    with open(path, encoding="utf-8-sig") as f:
+        content = f.read()
+    text = tk.Text(win, wrap="none", bg=theme.SURFACE, fg=theme.TXT,
+                   relief="flat", font=theme.font(12), padx=10, pady=8)
+    text.insert("1.0", content)
+    tag = "locate"
+    text.tag_configure(tag, background=theme.SELECTED, foreground=theme.ACCENT_DARK)
+    idx = f"{line}.0"
+    text.tag_add(tag, idx, f"{line}.end")
+    text.configure(state="disabled")
+    text.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+    win.after(10, lambda: text.see(idx))
+    return win
 
 
-def _find_notepad_window(path):
-    u = ctypes.windll.user32
-    base = os.path.basename(path)
-    found = []
-    proto = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-
-    def cb(hwnd, _):
-        n = u.GetWindowTextLengthW(hwnd)
-        if n:
-            buf = ctypes.create_unicode_buffer(n + 1)
-            u.GetWindowTextW(hwnd, buf, n + 1)
-            title = buf.value
-            if base in title or "记事本" in title or "Notepad" in title:
-                pid = ctypes.c_ulong()
-                u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                if _process_name(pid.value) == "notepad.exe":
-                    found.append(hwnd)
-                    return False
-        return True
-
-    u.EnumWindows(proto(cb), 0)
-    return found[0] if found else 0
-
-
-def _send_notepad_goto(line, path=""):
-    u = ctypes.windll.user32
-    hwnd = _find_notepad_window(path)
-    if not hwnd:
-        return False
-    u.ShowWindow(hwnd, 9)
-    u.SetForegroundWindow(hwnd)
-    time.sleep(0.12)
-    if u.GetForegroundWindow() != hwnd:
-        return False
-    VK_CONTROL, KEY_G, VK_RETURN = 0x11, 0x47, 0x0D
-    u.keybd_event(VK_CONTROL, 0, 0, 0)
-    u.keybd_event(KEY_G, 0, 0, 0)
-    u.keybd_event(KEY_G, 0, 2, 0)
-    u.keybd_event(VK_CONTROL, 0, 2, 0)
-    time.sleep(0.15)
-    for ch in str(line):
-        vk = 0x30 + int(ch)
-        u.keybd_event(vk, 0, 0, 0)
-        u.keybd_event(vk, 0, 2, 0)
-    u.keybd_event(VK_RETURN, 0, 0, 0)
-    u.keybd_event(VK_RETURN, 0, 2, 0)
-    return True
-
-
-def open_messages(name, file, items):
+def open_messages(name, file, items, parent=None):
+    """打开明文记录并定位首条选中消息；返回 (路径, 行号, 是否已定位)。"""
     path = session_file(name, file)
     with open(path, encoding="utf-8-sig") as f:
         lines = f.read().splitlines()
     line = locate_message_line(lines, items[0] if items else None) if items else 1
-    subprocess.Popen(["notepad.exe", path])
-    time.sleep(0.8)
-    located = False
-    try:
-        located = _send_notepad_goto(line, path)
-    except Exception:
-        located = False
-    return path, line, located
+    if parent is not None:
+        open_plain_window(parent, path, line)
+    return path, line, parent is not None

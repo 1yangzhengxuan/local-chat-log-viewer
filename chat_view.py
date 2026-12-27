@@ -173,8 +173,15 @@ class ChatView(tk.Frame):
         hit = self._wrap_cache.get(key)
         if hit is not None:
             return hit
+        segs = self._segments(text)
+        if len(segs) == 1 and segs[0][0] == "text" and "\n" not in segs[0][1]:
+            body = segs[0][1]
+            if fnt.measure(body) <= width:
+                res = [segs]
+                self._wrap_cache[key] = res
+                return res
         lines, line, cur = [], [], 0
-        for kind, value in self._segments(text):
+        for kind, value in segs:
             if kind == "emoji":
                 w = emoji_px
                 if cur + w > width and line:
@@ -263,9 +270,8 @@ class ChatView(tk.Frame):
                     self._size_cache.pop(out, None)
                     try:
                         self.after(0, self._relayout_converted)
-                    except Exception:
-                        pass
-
+                    except Exception as _e:
+                        app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
             self._pool.submit(work)
         return ""
 
@@ -300,16 +306,16 @@ class ChatView(tk.Frame):
             return 0, 0
 
     def prefetch(self, items):
+        """轻量预取图片尺寸；wxgf 转码由 _resolve_media 在后台线程池限流完成。"""
+        n = 0
         for it in items:
             media = as_row(it).media
-            if not media:
+            if not media or n >= 60:
                 continue
-            real = media
-            if os.path.splitext(media)[1].lower() == ".wxgf":
-                real = wxgf.to_jpeg(media)
-                self._converted[media] = real
+            real = self._resolve_media(media) or media
             if real and real not in self._size_cache:
                 self._size_cache[real] = self._probe_size(real)
+                n += 1
 
     def _put_photo(self, key, photo):
         self._photos[key] = photo
@@ -399,9 +405,8 @@ class ChatView(tk.Frame):
         if self.on_selection_change:
             try:
                 self.on_selection_change(len(self.selected))
-            except Exception:
-                pass
-
+            except Exception as _e:
+                app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
     def toggle_index(self, idx):
         if not self.multi_mode or idx is None or idx >= len(self.items):
             return
@@ -453,9 +458,8 @@ class ChatView(tk.Frame):
         if self.multi_mode_changed:
             try:
                 self.multi_mode_changed(True)
-            except Exception:
-                pass
-
+            except Exception as _e:
+                app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
     def exit_multi_mode(self):
         old = set(self.selected)
         self.multi_mode = False
@@ -468,9 +472,8 @@ class ChatView(tk.Frame):
         if self.multi_mode_changed:
             try:
                 self.multi_mode_changed(False)
-            except Exception:
-                pass
-
+            except Exception as _e:
+                app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
     def select_all(self):
         if not self.multi_mode:
             return
@@ -552,8 +555,8 @@ class ChatView(tk.Frame):
             if self.multi_mode_changed:
                 try:
                     self.multi_mode_changed(False)
-                except Exception:
-                    pass
+                except Exception as _e:
+                    app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
         self.scroller.cancel()
         self._reset_drawn()
         self._layout()
@@ -946,9 +949,8 @@ class ChatView(tk.Frame):
             photo["p"] = ImageTk.PhotoImage(img)
             try:
                 cv.itemconfigure(item, image=photo["p"])
-            except Exception:
-                pass
-
+            except Exception as _e:
+                app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
         def loop():
             if self._spin is None:
                 return

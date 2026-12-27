@@ -81,9 +81,14 @@ def download(md, username, lid, folder, seen):
     path = md.download_media(username, lid, save_dir=folder)
     if not (path and os.path.isfile(path)):
         new = (set(os.listdir(folder)) if os.path.isdir(folder) else set()) - seen[folder]
-        path = os.path.join(folder, sorted(new)[-1]) if new else None
-    if not path:
-        return None
+        candidates = [os.path.join(folder, n) for n in new]
+        candidates = [p for p in candidates if os.path.isfile(p)]
+        if candidates:
+            path = max(candidates, key=os.path.getmtime)
+            import app_log
+            app_log.log.info("媒体下载未返回路径，按最新文件兜底: %s", path)
+        else:
+            return None
     seen[folder].add(os.path.basename(path))
     if path.lower().endswith(".wxgf"):
         jpg = os.path.splitext(path)[0] + ".jpg"
@@ -197,6 +202,9 @@ def fmt_content(m, own_wxid):
         if plain and not plain.lower().startswith("msg"):
             return "[消息] " + plain[:120]
         return "[消息]"
+    if len(body) > 600:
+        import app_log
+        app_log.log.warning("消息正文超长被截断: %d -> 600 字符", len(body))
     return body[:600]
 
 
@@ -295,7 +303,7 @@ def export_once(progress=None, download_media=True, full=False, key_scan=True):
             used.add(fname.lower())
         media = old.get("media", {})
         lines = ["# " + name, "", "- 账号/ID：`%s`" % username, "- 消息数：%d" % len(msgs),
-                 "- 时间范围：[%s ~ [%s" % (fmt_time(msgs[0].get("create_time")), fmt_time(last)),
+                 "- 时间范围：[%s ~ %s]" % (fmt_time(msgs[0].get("create_time")), fmt_time(last)),
                  "", "---", ""]
         for m in msgs:
             t = m.get("create_time") or 0
@@ -320,8 +328,8 @@ def export_once(progress=None, download_media=True, full=False, key_scan=True):
                             md = MediaDownloader(db)
                             try:
                                 md.detect_image_key()
-                            except Exception:
-                                pass
+                            except Exception as _e:
+                                app_log.log.warning('exporter.py: 忽略异常 %%s', _e)
                         rel = download(md, username, lid, os.path.join(MEDIA_DIR, sub), seen)
                     except Exception:
                         rel = None

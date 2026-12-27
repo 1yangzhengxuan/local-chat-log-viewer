@@ -81,8 +81,8 @@ class _Anim:
         if self.job is not None:
             try:
                 self.w.after_cancel(self.job)
-            except Exception:
-                pass
+            except Exception as _e:
+                app_log.log.warning('animations.py: 忽略异常 %%s', _e)
             self.job = None
 
 
@@ -142,10 +142,8 @@ class Pulse:
         if self.job is not None:
             try:
                 self.w.after_cancel(self.job)
-            except Exception:
-                pass
-
-
+            except Exception as _e:
+                app_log.log.warning('animations.py: 忽略异常 %%s', _e)
 class SmoothScroll:
 
     def __init__(self, canvas, get_total, on_change):
@@ -161,8 +159,8 @@ class SmoothScroll:
         if self.job is not None:
             try:
                 self.canvas.after_cancel(self.job)
-            except Exception:
-                pass
+            except Exception as _e:
+                app_log.log.warning('animations.py: 忽略异常 %%s', _e)
             self.job = None
 
     def wheel(self, dy):

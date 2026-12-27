@@ -425,9 +425,8 @@ class App(tk.Tk):
     def _update_multi_count(self, count):
         try:
             self.multi_count.configure(text=f"已选 {count} 条")
-        except Exception:
-            pass
-
+        except Exception as _e:
+            app_log.log.warning('dashboard_gui.py: 忽略异常 %%s', _e)
     def _show_chat_menu(self, x, y, idx=None):
         self._context_index = idx
         self.chat_menu.tk_popup(x, y)
@@ -444,10 +443,8 @@ class App(tk.Tk):
             return
         try:
             path, line, located = plain_export.open_messages(
-                self._cur_name, self._sel_file, [item])
-            msg = (f"已在 {os.path.basename(path)} 定位到第 {line} 行" if located
-                   else f"已打开 {os.path.basename(path)}，第 {line} 行（请按 Ctrl+G 跳转）")
-            self._set_status(msg, "ok" if located else "warn")
+                self._cur_name, self._sel_file, [item], parent=self)
+            self._set_status(f"已在 {os.path.basename(path)} 定位到第 {line} 行", "ok")
         except Exception as e:
             self._set_status(f"打开明文文件失败：{e}", "err")
 
@@ -458,12 +455,9 @@ class App(tk.Tk):
             return
         try:
             path, line, located = plain_export.open_messages(
-                self._cur_name, self._sel_file, items)
-            if located:
-                msg = f"已在 {os.path.basename(path)} 定位到第 {line} 行（{len(items)} 条选中）"
-            else:
-                msg = f"已打开 {os.path.basename(path)}，第 {line} 行（请按 Ctrl+G 跳转）"
-            self._set_status(msg, "ok" if located else "warn")
+                self._cur_name, self._sel_file, items, parent=self)
+            self._set_status(
+                f"已在 {os.path.basename(path)} 定位到第 {line} 行（{len(items)} 条选中）", "ok")
         except Exception as e:
             self._set_status(f"打开明文文件失败：{e}", "err")
 

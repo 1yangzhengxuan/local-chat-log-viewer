@@ -45,23 +45,29 @@ def classify(line):
 
 def _data_signature():
     sig = []
-    for p in glob.glob(os.path.join(EXPORT_ROOT, "*.md")):
-        try:
-            st = os.stat(p)
-            sig.append((p, st.st_mtime_ns, st.st_size))
-        except OSError:
-            continue
-    media_root = os.path.join(EXPORT_ROOT, "_媒体文件")
-    if os.path.isdir(media_root):
-        for root, dirs, files in os.walk(media_root):
-            dirs.sort()
-            for name in sorted(files):
-                p = os.path.join(root, name)
+    with os.scandir(EXPORT_ROOT) as it:
+        for e in it:
+            if e.name.endswith(".md") and e.is_file(follow_symlinks=False):
                 try:
-                    st = os.stat(p)
-                    sig.append((p, st.st_mtime_ns, st.st_size))
+                    st = e.stat(follow_symlinks=False)
+                    sig.append((e.path, st.st_mtime_ns, st.st_size))
                 except OSError:
                     continue
+    media_root = os.path.join(EXPORT_ROOT, "_媒体文件")
+    if os.path.isdir(media_root):
+        stack = [media_root]
+        while stack:
+            cur = stack.pop()
+            with os.scandir(cur) as it:
+                for e in it:
+                    if e.is_dir(follow_symlinks=False):
+                        stack.append(e.path)
+                    else:
+                        try:
+                            st = e.stat(follow_symlinks=False)
+                            sig.append((e.path, st.st_mtime_ns, st.st_size))
+                        except OSError:
+                            continue
     return tuple(sig)
 
 
@@ -260,8 +266,8 @@ def session_recalls(file):
             m = chat_pat.search(f.read(4096))
         if m:
             chat = m.group(1)
-    except Exception:
-        pass
+    except Exception as _e:
+        app_log.log.warning('data_core.py: 忽略异常 %%s', _e)
     path = recall_db_path()
     if not path or not chat:
         return {"ok": False, "chat": chat, "items": [],
@@ -439,6 +445,6 @@ def stop_recall():
             _RUNTIME["listener"].stop()
         if _RUNTIME.get("guard"):
             _RUNTIME["guard"].close()
-    except Exception:
-        pass
+    except Exception as _e:
+        app_log.log.warning('data_core.py: 忽略异常 %%s', _e)
     _RUNTIME.clear()
