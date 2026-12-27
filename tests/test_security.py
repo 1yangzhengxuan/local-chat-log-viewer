@@ -82,7 +82,7 @@ class LoggingSmokeTests(unittest.TestCase):
         import glob
         for p in glob.glob(os.path.join(ROOT, "*.py")):
             with open(p, encoding="utf-8") as f:
-                self.assertNotIn("%%s", f.read(), p)
+                self.assertNotIn("%" + "%s", f.read(), p)
 
     def test_except_branch_does_not_raise(self):
         import data_core

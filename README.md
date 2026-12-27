@@ -64,6 +64,14 @@ Markdown 格式示例：
 
 ## 测试
 
+改完代码先跑本地自检（编译 + 静态约束 + 异常路径冒烟 + 单元测试，CI 也运行它）：
+
+```bash
+python verify.py
+```
+
+也可以只跑单元测试：
+
 ```bash
 python -m unittest discover -s tests -v
 ```

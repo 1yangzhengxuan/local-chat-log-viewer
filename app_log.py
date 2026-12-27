@@ -4,7 +4,8 @@ import logging
 import os
 import sys
 
-LOG_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+_DEFAULT_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
+LOG_DIR = os.environ.get("CHATVIEW_LOG_DIR") or _DEFAULT_DIR
 LOG_PATH = os.path.join(LOG_DIR, "app.log")
 
 _handler = None

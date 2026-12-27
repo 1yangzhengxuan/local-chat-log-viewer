@@ -430,21 +430,3 @@ def brief(text, limit=80):
             s = "[消息]"
     s = " ".join(s.split())
     return s[:limit] + ("…" if len(s) > limit else "")
-
-
-_RUNTIME = {}
-
-
-def start_recall():
-    return {"ok": False, "error": "本程序不提供后台防撤回监听；仅可只读查看已有镜像库"}
-
-
-def stop_recall():
-    try:
-        if _RUNTIME.get("listener"):
-            _RUNTIME["listener"].stop()
-        if _RUNTIME.get("guard"):
-            _RUNTIME["guard"].close()
-    except Exception as _e:
-        app_log.log.warning('data_core.py: 忽略异常 %s', _e)
-    _RUNTIME.clear()

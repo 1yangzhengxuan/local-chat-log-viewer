@@ -734,7 +734,6 @@ class App(tk.Tk):
     def _on_close(self):
         self._closed = True
         self._stop_pulse()
-        core.stop_recall()
         self.chat.destroy()
         self.destroy()
 
