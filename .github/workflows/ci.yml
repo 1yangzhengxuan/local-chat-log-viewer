@@ -23,7 +23,5 @@ jobs:
           Remove-Item -Recurse -Force src_snapshot, src.zip
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Compile
-        run: python -m compileall -q .
-      - name: Unit tests
-        run: python -m unittest discover -s tests -v
+      - name: Verify
+        run: python verify.py
