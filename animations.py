@@ -2,6 +2,8 @@
 
 import math
 import time
+import app_log
+
 
 FRAME_MS = 15
 
@@ -70,11 +72,13 @@ class _Anim:
                 return
             self.step(self.easing(p))
         except Exception:
-            import app_log
             app_log.log.exception("动画回调异常")
             self.cancelled = True
             return
-        self.job = self.w.after(FRAME_MS, self._tick)
+        try:
+            self.job = self.w.after(FRAME_MS, self._tick)
+        except Exception:
+            self.cancelled = True
 
     def cancel(self):
         self.cancelled = True
@@ -82,7 +86,7 @@ class _Anim:
             try:
                 self.w.after_cancel(self.job)
             except Exception as _e:
-                app_log.log.warning('animations.py: 忽略异常 %%s', _e)
+                app_log.log.warning('animations.py: 忽略异常 %s', _e)
             self.job = None
 
 
@@ -143,7 +147,7 @@ class Pulse:
             try:
                 self.w.after_cancel(self.job)
             except Exception as _e:
-                app_log.log.warning('animations.py: 忽略异常 %%s', _e)
+                app_log.log.warning('animations.py: 忽略异常 %s', _e)
 class SmoothScroll:
 
     def __init__(self, canvas, get_total, on_change):
@@ -160,7 +164,7 @@ class SmoothScroll:
             try:
                 self.canvas.after_cancel(self.job)
             except Exception as _e:
-                app_log.log.warning('animations.py: 忽略异常 %%s', _e)
+                app_log.log.warning('animations.py: 忽略异常 %s', _e)
             self.job = None
 
     def wheel(self, dy):

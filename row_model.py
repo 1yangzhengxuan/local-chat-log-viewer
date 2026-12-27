@@ -36,7 +36,10 @@ class MessageRow(NamedTuple):
 
 
 def as_row(it):
-    """把旧的 11 元组归一化为 MessageRow；已是 MessageRow 则原样返回。"""
+    """Deprecated: 仅用于兼容旧 11 元组测试；生产路径一律产出 MessageRow。
+
+    新代码禁止依赖本函数的按位置填充行为，直接用 MessageRow 构造。
+    """
     if isinstance(it, MessageRow):
         return it
     seq = list(it)

@@ -271,7 +271,7 @@ class ChatView(tk.Frame):
                     try:
                         self.after(0, self._relayout_converted)
                     except Exception as _e:
-                        app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
+                        app_log.log.warning('chat_view.py: 忽略异常 %s', _e)
             self._pool.submit(work)
         return ""
 
@@ -406,7 +406,7 @@ class ChatView(tk.Frame):
             try:
                 self.on_selection_change(len(self.selected))
             except Exception as _e:
-                app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
+                app_log.log.warning('chat_view.py: 忽略异常 %s', _e)
     def toggle_index(self, idx):
         if not self.multi_mode or idx is None or idx >= len(self.items):
             return
@@ -459,7 +459,7 @@ class ChatView(tk.Frame):
             try:
                 self.multi_mode_changed(True)
             except Exception as _e:
-                app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
+                app_log.log.warning('chat_view.py: 忽略异常 %s', _e)
     def exit_multi_mode(self):
         old = set(self.selected)
         self.multi_mode = False
@@ -473,7 +473,7 @@ class ChatView(tk.Frame):
             try:
                 self.multi_mode_changed(False)
             except Exception as _e:
-                app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
+                app_log.log.warning('chat_view.py: 忽略异常 %s', _e)
     def select_all(self):
         if not self.multi_mode:
             return
@@ -556,7 +556,7 @@ class ChatView(tk.Frame):
                 try:
                     self.multi_mode_changed(False)
                 except Exception as _e:
-                    app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
+                    app_log.log.warning('chat_view.py: 忽略异常 %s', _e)
         self.scroller.cancel()
         self._reset_drawn()
         self._layout()
@@ -950,7 +950,7 @@ class ChatView(tk.Frame):
             try:
                 cv.itemconfigure(item, image=photo["p"])
             except Exception as _e:
-                app_log.log.warning('chat_view.py: 忽略异常 %%s', _e)
+                app_log.log.warning('chat_view.py: 忽略异常 %s', _e)
         def loop():
             if self._spin is None:
                 return
@@ -959,6 +959,14 @@ class ChatView(tk.Frame):
         self._spin = anim.animate(cv, 100000, step, anim.LINEAR)
 
     def destroy(self):
+        self._stop_spin()
+        self.scroller.cancel()
+        if self._cfg_job is not None:
+            try:
+                self.after_cancel(self._cfg_job)
+            except tk.TclError:
+                pass
+            self._cfg_job = None
         self._loading.clear()
         self._pool.shutdown(wait=False, cancel_futures=True)
         super().destroy()

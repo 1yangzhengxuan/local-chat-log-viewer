@@ -15,6 +15,7 @@ if _PROJECT not in sys.path:
     sys.path.insert(0, _PROJECT)
 
 import config
+import app_log
 from wechatauto.db import WeChatDB
 
 
@@ -85,7 +86,6 @@ def download(md, username, lid, folder, seen):
         candidates = [p for p in candidates if os.path.isfile(p)]
         if candidates:
             path = max(candidates, key=os.path.getmtime)
-            import app_log
             app_log.log.info("媒体下载未返回路径，按最新文件兜底: %s", path)
         else:
             return None
@@ -203,7 +203,6 @@ def fmt_content(m, own_wxid):
             return "[消息] " + plain[:120]
         return "[消息]"
     if len(body) > 600:
-        import app_log
         app_log.log.warning("消息正文超长被截断: %d -> 600 字符", len(body))
     return body[:600]
 
@@ -329,7 +328,7 @@ def export_once(progress=None, download_media=True, full=False, key_scan=True):
                             try:
                                 md.detect_image_key()
                             except Exception as _e:
-                                app_log.log.warning('exporter.py: 忽略异常 %%s', _e)
+                                app_log.log.warning('exporter.py: 忽略异常 %s', _e)
                         rel = download(md, username, lid, os.path.join(MEDIA_DIR, sub), seen)
                     except Exception:
                         rel = None

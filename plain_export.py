@@ -115,11 +115,11 @@ def locate_message_line(lines, item):
         for i, line in enumerate(lines, 1):
             if needle in line and probe in line:
                 return i
-    return 1
+    return 0
 
 
 def open_plain_window(parent, path, line):
-    """在内置只读 Toplevel 窗口显示明文并高亮定位到第 line 行。"""
+    """在内置只读 Toplevel 窗口显示明文并高亮定位到第 line 行（line<=0 不定位）。"""
     import theme
     win = tk.Toplevel(parent)
     win.title(os.path.basename(path))
@@ -128,8 +128,8 @@ def open_plain_window(parent, path, line):
 
     bar = tk.Frame(win, bg=theme.SURFACE)
     bar.pack(fill="x", padx=10, pady=(10, 4))
-    tk.Label(bar, text=f"明文记录 · 第 {line} 行", bg=theme.SURFACE,
-             fg=theme.MUTED, font=theme.font(11)).pack(side="left")
+    tk.Label(bar, text=f"明文记录 · 第 {line} 行" if line > 0 else "明文记录",
+             bg=theme.SURFACE, fg=theme.MUTED, font=theme.font(11)).pack(side="left")
     tk.Button(bar, text="关闭", command=win.destroy, bg=theme.CONTAINER,
               fg=theme.TXT, relief="flat", padx=12, pady=4).pack(side="right")
 
@@ -137,14 +137,28 @@ def open_plain_window(parent, path, line):
         content = f.read()
     text = tk.Text(win, wrap="none", bg=theme.SURFACE, fg=theme.TXT,
                    relief="flat", font=theme.font(12), padx=10, pady=8)
-    text.insert("1.0", content)
-    tag = "locate"
-    text.tag_configure(tag, background=theme.SELECTED, foreground=theme.ACCENT_DARK)
-    idx = f"{line}.0"
-    text.tag_add(tag, idx, f"{line}.end")
-    text.configure(state="disabled")
     text.pack(fill="both", expand=True, padx=10, pady=(0, 10))
-    win.after(10, lambda: text.see(idx))
+    text.tag_configure("locate", background=theme.SELECTED, foreground=theme.ACCENT_DARK)
+
+    # 分批插入，避免几十万行一次性 insert 卡住主线程
+    chunk = 200000
+    def insert_batch(pos=0):
+        if not win.winfo_exists():
+            return
+        part = content[pos:pos + chunk]
+        if part:
+            text.insert("end", part)
+            win.after(1, lambda: insert_batch(pos + chunk))
+            return
+        text.configure(state="disabled")
+        if line > 0:
+            try:
+                idx = f"{line}.0"
+                text.tag_add("locate", idx, f"{line}.end")
+                text.see(idx)
+            except tk.TclError:
+                pass
+    insert_batch()
     return win
 
 
@@ -153,7 +167,10 @@ def open_messages(name, file, items, parent=None):
     path = session_file(name, file)
     with open(path, encoding="utf-8-sig") as f:
         lines = f.read().splitlines()
-    line = locate_message_line(lines, items[0] if items else None) if items else 1
+    if items:
+        line = locate_message_line(lines, items[0])
+    else:
+        line = 1 if parent is not None else 0
     if parent is not None:
         open_plain_window(parent, path, line)
-    return path, line, parent is not None
+    return path, line, parent is not None and line > 0

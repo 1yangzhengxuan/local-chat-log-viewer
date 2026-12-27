@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -12,14 +11,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Download source
+      - name: Download source for ${{ github.sha }}
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://github.com/${{ github.repository }}/archive/refs/heads/main.zip" -OutFile src.zip
-          Expand-Archive -Path src.zip -DestinationPath .
-          $dir = Get-ChildItem -Directory | Where-Object { $_.Name -like "local-chat-log-viewer-*" } | Select-Object -First 1
-          Get-ChildItem -Path $dir.FullName -Force | Move-Item -Destination . -Force
-          Remove-Item -Recurse -Force $dir.FullName, src.zip
+          $uri = "https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip"
+          Invoke-WebRequest -Uri $uri -OutFile src.zip
+          New-Item -ItemType Directory -Path src_snapshot | Out-Null
+          Expand-Archive -Path src.zip -DestinationPath src_snapshot
+          $dir = (Get-ChildItem -LiteralPath src_snapshot -Directory)[0].FullName
+          Get-ChildItem -LiteralPath $dir -Force | Move-Item -Destination . -Force
+          Remove-Item -Recurse -Force src_snapshot, src.zip
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Compile

@@ -66,6 +66,28 @@ class PlainWindowTests(unittest.TestCase):
             finally:
                 plain_export.ROOT, config.EXPORT_ROOT = old_root, old_export
 
+    def test_locate_failure_returns_zero(self):
+        from row_model import MessageRow
+        row = MessageRow(ts="2099-01-01 00:00:00", sender="不存在", text="无此消息")
+        self.assertEqual(plain_export.locate_message_line(["任意一行"], row), 0)
+
+
+class LoggingSmokeTests(unittest.TestCase):
+    def test_all_modules_import_app_log(self):
+        import aa, animations, chat_view, dashboard_gui, data_core, exporter, theme
+        for m in (aa, animations, chat_view, dashboard_gui, data_core, exporter, theme):
+            self.assertTrue(hasattr(m, "app_log"), m.__name__)
+
+    def test_no_double_percent_placeholder(self):
+        import glob
+        for p in glob.glob(os.path.join(ROOT, "*.py")):
+            with open(p, encoding="utf-8") as f:
+                self.assertNotIn("%%s", f.read(), p)
+
+    def test_except_branch_does_not_raise(self):
+        import data_core
+        self.assertFalse(data_core.session_recalls("不存在的文件.md")["ok"])
+
 
 class HardcodeTests(unittest.TestCase):
     def test_no_hardcoded_wxid(self):

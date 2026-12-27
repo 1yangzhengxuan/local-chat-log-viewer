@@ -15,7 +15,7 @@ def _enable_dpi_awareness():
             try:
                 ctypes.windll.user32.SetProcessDPIAware()
             except Exception as _e:
-                app_log.log.warning('theme.py: 忽略异常 %%s', _e)
+                app_log.log.warning('theme.py: 忽略异常 %s', _e)
         try:
             dpi = ctypes.windll.user32.GetDpiForSystem()
         except Exception:

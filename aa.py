@@ -135,7 +135,7 @@ def load_rounded(path, w, h, radii):
         try:
             im.draft("RGB", (w * 2, h * 2))
         except Exception as _e:
-            app_log.log.warning('aa.py: 忽略异常 %%s', _e)
+            app_log.log.warning('aa.py: 忽略异常 %s', _e)
         im.load()
         im = im.convert("RGBA")
         if im.width > w * 2 or im.height > h * 2:
@@ -149,7 +149,7 @@ def avatar_img(path, size):
             try:
                 im.draft("RGB", (size * 2, size * 2))
             except Exception as _e:
-                app_log.log.warning('aa.py: 忽略异常 %%s', _e)
+                app_log.log.warning('aa.py: 忽略异常 %s', _e)
             im.load()
             return rounded_photo(im, size, size, size // 2)
     except Exception:

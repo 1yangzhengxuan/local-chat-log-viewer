@@ -8,6 +8,7 @@ import sqlite3
 from pathlib import Path
 
 import config
+import app_log
 
 EXPORT_ROOT = config.EXPORT_ROOT
 RECALL_DB = config.RECALL_DB
@@ -267,7 +268,7 @@ def session_recalls(file):
         if m:
             chat = m.group(1)
     except Exception as _e:
-        app_log.log.warning('data_core.py: 忽略异常 %%s', _e)
+        app_log.log.warning('data_core.py: 忽略异常 %s', _e)
     path = recall_db_path()
     if not path or not chat:
         return {"ok": False, "chat": chat, "items": [],
@@ -324,7 +325,6 @@ def parse_session(text):
         dropped.append(s[:120])
     LAST_PARSE_DROPS = len(dropped)
     if dropped:
-        import app_log
         app_log.init()
         app_log.log.warning("parse_session 丢弃 %d 行无法识别内容: %s",
                             len(dropped), dropped[:3])
@@ -446,5 +446,5 @@ def stop_recall():
         if _RUNTIME.get("guard"):
             _RUNTIME["guard"].close()
     except Exception as _e:
-        app_log.log.warning('data_core.py: 忽略异常 %%s', _e)
+        app_log.log.warning('data_core.py: 忽略异常 %s', _e)
     _RUNTIME.clear()
