@@ -80,9 +80,11 @@ class LoggingSmokeTests(unittest.TestCase):
 
     def test_no_double_percent_placeholder(self):
         import glob
+        # 拼接出检查目标，避免测试文件自身包含该字面量导致误报
+        bad = "%" + "%s"
         for p in glob.glob(os.path.join(ROOT, "*.py")):
             with open(p, encoding="utf-8") as f:
-                self.assertNotIn("%" + "%s", f.read(), p)
+                self.assertNotIn(bad, f.read(), p)
 
     def test_except_branch_does_not_raise(self):
         import data_core

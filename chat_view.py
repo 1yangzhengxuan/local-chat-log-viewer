@@ -6,6 +6,7 @@ import math
 import os
 import re
 import time
+import unicodedata
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 import tkinter as tk
@@ -100,14 +101,31 @@ class ChatView(tk.Frame):
             d = self._cw[id(fnt)] = {}
         return d
 
+    def _chw(self, ch, fnt, d):
+        """单字符宽度：全角/宽字符与 emoji 在同一字体下等宽，只需测一次样本。
+
+        emoji 直接按全角宽度处理，避免 Tk 字体回退测量（单次可达数百毫秒）。
+        """
+        w = d.get(ch)
+        if w is None:
+            cp = ord(ch)
+            if cp in (0x200D, 0xFE0E, 0xFE0F):
+                w = 0
+            elif cp >= 0x1F000 or 0x2600 <= cp <= 0x27BF or \
+                    unicodedata.east_asian_width(ch) in ("W", "F"):
+                w = d.get("中")
+                if w is None:
+                    w = d["中"] = fnt.measure("中")
+            else:
+                w = fnt.measure(ch)
+            d[ch] = w
+        return w
+
     def _tw(self, text, fnt):
         d = self._widths(fnt)
         total = 0
         for ch in text:
-            w = d.get(ch)
-            if w is None:
-                w = d[ch] = fnt.measure(ch)
-            total += w
+            total += self._chw(ch, fnt, d)
         return total
 
     def _wrap(self, text, width, fnt):
@@ -122,9 +140,7 @@ class ChatView(tk.Frame):
                 out.append(line)
                 line, cur = "", 0
                 continue
-            w = d.get(ch)
-            if w is None:
-                w = d[ch] = fnt.measure(ch)
+            w = self._chw(ch, fnt, d)
             if cur + w > width and line:
                 out.append(line)
                 line, cur = ch, w
@@ -174,13 +190,8 @@ class ChatView(tk.Frame):
         if hit is not None:
             return hit
         segs = self._segments(text)
-        if len(segs) == 1 and segs[0][0] == "text" and "\n" not in segs[0][1]:
-            body = segs[0][1]
-            if fnt.measure(body) <= width:
-                res = [segs]
-                self._wrap_cache[key] = res
-                return res
         lines, line, cur = [], [], 0
+        wd = self._widths(fnt)
         for kind, value in segs:
             if kind == "emoji":
                 w = emoji_px
@@ -195,7 +206,7 @@ class ChatView(tk.Frame):
                     lines.append(line)
                     line, cur = [], 0
                     continue
-                w = self._tw(ch, fnt)
+                w = self._chw(ch, fnt, wd)
                 if cur + w > width and line:
                     lines.append(line)
                     line, cur = [], 0

@@ -21,8 +21,10 @@ jobs:
         run: |
           # 该仓库对象格式为 SHA-256，runner 自带 git 是 SHA-1，actions/checkout 会报
           # mismatched algorithms，故用 GitHub API 下载对应提交的源码 zip。
+          # fork 的 PR：head commit 只存在于 fork 仓库，须用 head.repo.full_name。
+          $repo = "${{ github.event.pull_request.head.repo.full_name || github.repository }}"
           $sha = "${{ github.event.pull_request.head.sha || github.sha }}"
-          $uri = "https://api.github.com/repos/${{ github.repository }}/zipball/$sha"
+          $uri = "https://api.github.com/repos/$repo/zipball/$sha"
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
           $ok = $false
           for ($i = 0; $i -lt 5 -and -not $ok; $i++) {
@@ -30,6 +32,7 @@ jobs:
               Invoke-WebRequest -Uri $uri -Headers $headers -OutFile src.zip -TimeoutSec 60
               $ok = $true
             } catch {
+              Write-Output ("下载失败（第 {0} 次）: {1}" -f ($i + 1), $_)
               Start-Sleep -Seconds (2 + $i * 2)
             }
           }

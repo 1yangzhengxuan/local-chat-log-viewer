@@ -64,6 +64,7 @@ def uses_attr(tree, obj, attr):
 def static_checks():
     bad_pct = []
     missing_import = []
+    # 拼接出检查目标，避免本文件自身出现该字面量触发守卫（同时也会被 tests 扫描）
     double_pct_s = "%" + "%s"
     for p in py_files():
         with open(p, encoding="utf-8") as f:

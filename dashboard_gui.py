@@ -550,9 +550,12 @@ class App(tk.Tk):
         def work():
             try:
                 items = core.parse_session(core.read_session(file))
+                drops = core.LAST_PARSE_DROPS
                 rec = core.session_recalls(file)
                 self._cur_items, self._cur_rec = items, rec
                 rows, sub, empty = self._build_rows(items, rec, mode)
+                if drops:
+                    sub = f"{sub} · 丢弃 {drops} 行无法解析"
                 self.chat.prefetch(rows)
                 if not self._closed and gen == self._gen:
                     later(lambda: self._present(rows, sub, empty))

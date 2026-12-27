@@ -61,6 +61,7 @@ Markdown 格式示例：
 | `CHATVIEW_DATA_DIR` | 数据根目录（默认 `./data`） |
 | `CHATVIEW_EXPORT_ROOT` | 聊天记录 Markdown 目录 |
 | `CHATVIEW_WECHAT_DIR` | 聊天软件数据目录（自动探测失败时手动指定） |
+| `CHATVIEW_LOG_DIR` | 日志目录（默认程序所在目录，写 `app.log`；verify.py 用它把日志隔离到临时目录） |
 
 ## 测试
 
